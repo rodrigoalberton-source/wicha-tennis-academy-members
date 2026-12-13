@@ -2,7 +2,8 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { db, tx, hashPassword, getSettings, setSetting } = require('../db');
-const { HttpError, wrap, str, ids, isTime, ROLES } = require('../util');
+const { HttpError, wrap, str, ids, intOrNull, isDate, isTime, ROLES, TYPES, PLAYER_TYPES, pickList, todayISO } = require('../util');
+const { memberAccess } = require('../access');
 const { requireAuth, requireRole, userCategoryIds } = require('../auth');
 
 const router = express.Router();
@@ -77,11 +78,32 @@ router.delete('/categories/:id', coachOnly, wrap((req) => {
 router.get('/coaches', requireRole('coach', 'subcoach'), wrap(() =>
   db.prepare("SELECT id, name, role FROM users WHERE role IN ('coach','subcoach') AND active = 1 ORDER BY name").all()));
 
-const USER_COLS = 'id, username, name, role, active, phone, email, notes, must_change_password, last_login_at, created_at';
+const USER_COLS = `u.id, u.username, u.name, u.role, u.active, u.phone, u.email, u.notes, u.must_change_password, u.last_login_at, u.created_at,
+  u.player_type, u.membership_plan_id, u.membership_start, u.membership_end, mp.name AS membership_plan`;
 function readUser(id) {
-  const u = db.prepare(`SELECT ${USER_COLS} FROM users WHERE id = ?`).get(id);
-  if (u) u.categories = userCategoryIds(id);
+  const u = db.prepare(`SELECT ${USER_COLS} FROM users u LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id WHERE u.id = ?`).get(id);
+  if (u) {
+    u.categories = userCategoryIds(id);
+    if (u.role === 'student' && u.player_type === 'member') u.membership = memberAccess(id);
+  }
   return u;
+}
+// Player type + membership fields (players only). Returns the columns to store.
+function memberFields(body, current = {}) {
+  const role = body.role || current.role;
+  if (role !== 'student') return { player_type: 'academy', membership_plan_id: null, membership_start: null, membership_end: null };
+  const pick = (k) => (body[k] === undefined ? current[k] ?? null : body[k] || null);
+  const v = {
+    player_type: PLAYER_TYPES.includes(body.player_type) ? body.player_type : (current.player_type || 'academy'),
+    membership_plan_id: pick('membership_plan_id') ? Number(pick('membership_plan_id')) : null,
+    membership_start: pick('membership_start'),
+    membership_end: pick('membership_end'),
+  };
+  if (v.player_type !== 'member') return { ...v, membership_plan_id: null, membership_start: null, membership_end: null };
+  if (v.membership_plan_id && !db.prepare('SELECT 1 FROM membership_plans WHERE id = ?').get(v.membership_plan_id)) throw new HttpError(400, 'Invalid membership plan');
+  for (const k of ['membership_start', 'membership_end']) if (v[k] && !isDate(v[k])) throw new HttpError(400, 'Please pick valid membership dates');
+  if (v.membership_start && v.membership_end && v.membership_end < v.membership_start) throw new HttpError(400, 'The membership must end after it starts');
+  return v;
 }
 function saveUserCategories(userId, categories) {
   db.prepare('DELETE FROM user_categories WHERE user_id = ?').run(userId);
@@ -109,6 +131,57 @@ function tempPassword() {
 
 router.get('/users', coachOnly, wrap(() => db.prepare('SELECT id FROM users ORDER BY role, name').all().map((r) => readUser(r.id))));
 
+// ---------- Membership plans ----------
+function planValues(b) {
+  const name = str(b.name, 80);
+  if (!name) throw new HttpError(400, 'Plan name is required');
+  const includes = pickList(b.includes, TYPES.filter((t) => t !== 'academy'));
+  if (!includes) throw new HttpError(400, 'Pick what the plan includes (private lessons and/or fitness)');
+  return { name, includes, price: str(b.price, 60), months: intOrNull(b.months, 120), description: str(b.description, 500), active: b.active === false ? 0 : 1 };
+}
+const PLAN_COLS = ['name', 'includes', 'price', 'months', 'description', 'active'];
+router.get('/membership-plans', requireRole('coach', 'subcoach'), wrap(() => db.prepare(`SELECT mp.*,
+    (SELECT COUNT(*) FROM users u WHERE u.membership_plan_id = mp.id AND u.player_type = 'member') AS members
+  FROM membership_plans mp ORDER BY mp.active DESC, mp.name`).all()));
+router.post('/membership-plans', coachOnly, wrap((req) => {
+  const v = planValues(req.body);
+  if (db.prepare('SELECT 1 FROM membership_plans WHERE name = ?').get(v.name)) throw new HttpError(409, 'A plan with that name already exists');
+  const id = Number(db.prepare(`INSERT INTO membership_plans (${PLAN_COLS.join(',')}) VALUES (${PLAN_COLS.map(() => '?').join(',')})`)
+    .run(...PLAN_COLS.map((c) => v[c])).lastInsertRowid);
+  return db.prepare('SELECT * FROM membership_plans WHERE id = ?').get(id);
+}));
+router.put('/membership-plans/:id', coachOnly, wrap((req) => {
+  const id = Number(req.params.id);
+  const v = planValues(req.body);
+  if (db.prepare('SELECT 1 FROM membership_plans WHERE name = ? AND id != ?').get(v.name, id)) throw new HttpError(409, 'A plan with that name already exists');
+  const r = db.prepare(`UPDATE membership_plans SET ${PLAN_COLS.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(...PLAN_COLS.map((c) => v[c]), id);
+  if (!r.changes) throw new HttpError(404, 'Plan not found');
+  return db.prepare('SELECT * FROM membership_plans WHERE id = ?').get(id);
+}));
+router.delete('/membership-plans/:id', coachOnly, wrap((req) => {
+  db.prepare('DELETE FROM membership_plans WHERE id = ?').run(Number(req.params.id));
+  return { ok: true };
+}));
+
+// Renew: extend the membership by the plan's months (or `months`), from its end date or from today if expired.
+router.post('/users/:id/renew', coachOnly, wrap((req) => {
+  const id = Number(req.params.id);
+  const u = db.prepare(`SELECT u.*, mp.months AS plan_months FROM users u LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id
+    WHERE u.id = ? AND u.role = 'student' AND u.player_type = 'member'`).get(id);
+  if (!u) throw new HttpError(404, 'Member not found');
+  const months = intOrNull(req.body.months, 120) || u.plan_months || 1;
+  const t = todayISO();
+  const from = u.membership_end && u.membership_end >= t ? u.membership_end : t;
+  const d = new Date(`${from}T12:00:00Z`);
+  if (u.membership_end && u.membership_end >= t) d.setUTCDate(d.getUTCDate() + 1); // start the day after the current end
+  const start = d.toISOString().slice(0, 10);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  d.setUTCDate(d.getUTCDate() - 1);
+  db.prepare('UPDATE users SET membership_start = COALESCE(?, membership_start), membership_end = ? WHERE id = ?')
+    .run(u.membership_end && u.membership_end >= t ? null : start, d.toISOString().slice(0, 10), id);
+  return readUser(id);
+}));
+
 router.post('/users', coachOnly, wrap((req) => {
   const username = str(req.body.username, 60).toLowerCase();
   const name = str(req.body.name, 100);
@@ -119,11 +192,13 @@ router.post('/users', coachOnly, wrap((req) => {
   if (!ROLES.includes(role)) throw new HttpError(400, 'Invalid role');
   if (password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
   const { email, phone } = contactFields(req.body);
+  const m = memberFields(req.body);
   return tx(() => {
     if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'That username is already taken');
-    const id = Number(db.prepare(`INSERT INTO users (username, name, password_hash, role, phone, email, notes, must_change_password)
-      VALUES (?,?,?,?,?,?,?,?)`).run(username, name, hashPassword(password), role, phone, email, str(req.body.notes, 2000),
-      req.body.mustChange === false ? 0 : 1).lastInsertRowid);
+    const id = Number(db.prepare(`INSERT INTO users (username, name, password_hash, role, phone, email, notes, must_change_password,
+        player_type, membership_plan_id, membership_start, membership_end)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(username, name, hashPassword(password), role, phone, email, str(req.body.notes, 2000),
+      req.body.mustChange === false ? 0 : 1, m.player_type, m.membership_plan_id, m.membership_start, m.membership_end).lastInsertRowid);
     saveUserCategories(id, req.body.categories);
     return readUser(id);
   });
@@ -141,12 +216,14 @@ router.put('/users/:id', coachOnly, wrap((req) => {
   if (id === req.user.id && (role !== 'coach' || !active)) throw new HttpError(400, 'You can’t remove your own head coach role or deactivate yourself');
   const { email, phone } = contactFields(req.body, u);
   const notes = req.body.notes === undefined ? u.notes : str(req.body.notes, 2000);
+  const m = memberFields({ ...req.body, role }, u);
   return tx(() => {
     if (username !== u.username && db.prepare('SELECT 1 FROM users WHERE username = ? AND id != ?').get(username, id)) {
       throw new HttpError(409, 'That username is already taken');
     }
-    db.prepare('UPDATE users SET name = ?, username = ?, role = ?, active = ?, phone = ?, email = ?, notes = ? WHERE id = ?')
-      .run(name, username, role, active, phone, email, notes, id);
+    db.prepare(`UPDATE users SET name = ?, username = ?, role = ?, active = ?, phone = ?, email = ?, notes = ?,
+        player_type = ?, membership_plan_id = ?, membership_start = ?, membership_end = ? WHERE id = ?`)
+      .run(name, username, role, active, phone, email, notes, m.player_type, m.membership_plan_id, m.membership_start, m.membership_end, id);
     if (req.body.password) {
       if (String(req.body.password).length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
       db.prepare('UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?')

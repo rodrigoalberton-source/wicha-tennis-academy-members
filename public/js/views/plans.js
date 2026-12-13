@@ -187,7 +187,7 @@ export async function viewPlanForm(id, q) {
       || '<span class="muted small">No players added.</span>';
     const t = $('#plq').value.trim().toLowerCase();
     const list = students.filter((x) => !players.includes(x.id) && (!t || x.name.toLowerCase().includes(t) || x.username.includes(t))).slice(0, t ? 20 : 6);
-    $('#plres').innerHTML = list.map((x) => `<button type="button" data-addp="${x.id}"><span>+ ${esc(x.name)}</span><span class="muted small">${esc(x.username)}</span></button>`).join('')
+    $('#plres').innerHTML = list.map((x) => `<button type="button" data-addp="${x.id}"><span>+ ${esc(x.name)}${x.player_type === 'member' ? ' <span class="tag member">Member</span>' : ''}</span><span class="muted small">${esc(x.username)}</span></button>`).join('')
       || `<p class="muted small center">${students.length ? 'No matches.' : 'No players yet. The head coach adds them in Club → People.'}</p>`;
   }
   $('#plwrap').addEventListener('click', (e) => {

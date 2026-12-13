@@ -64,6 +64,16 @@ Three kinds of classes and drills: **Academy** (group classes on court), **Priva
 focus (speed, agility, power…) and where (court, gym, outdoor, home). Players see a class if it's for one of their groups **or** they're
 in `plan_players`; they see a drill if it's in their groups or in a class they can see. Colors: academy navy, private sky, fitness green.
 
+## Memberships (players from outside the academy)
+- Players have `player_type`: **academy** (default: sees their groups' classes and drills) or **member** (trains outside the academy
+  with a paid membership). Members see **only private lessons and fitness**: classes they're named in, fitness classes for their groups,
+  drills in those classes and the fitness library. Rules live in **`src/access.js`** (used by plans.js and drills.js). Always go through it.
+- A membership = `membership_plan_id` + `membership_start` + `membership_end` (last day included, checked in Miami time, `CLUB_TZ`).
+  When it expires the member can still sign in but sees nothing, plus a banner to renew. `membership_plans.includes` limits the class
+  types (private, fitness).
+- Head coach: Club → **Memberships** (plans, active/expiring/expired), People → **Members** tab, member profile → **Renew**
+  (`POST /api/users/:id/renew`, extends by the plan's months). Payments aren't handled yet (price is display only).
+
 ## Accounts and passwords
 - Club → **People** (head coach only): list of coaches/players with search; each profile has Call / WhatsApp / Text / Email buttons,
   username, contact details, groups, last sign-in and private notes.
@@ -82,7 +92,8 @@ in `plan_players`; they see a drill if it's in their groups or in a class they c
 7. Supported videos: YouTube, Instagram (reels), Vimeo, TikTok, Google Drive. To add one: `videoEmbed()` in core.js + `FRAME_SRC` in src/app.js.
 
 ## Data model (summary)
-- `users` (role: coach | subcoach | student, active, phone, email, notes [head coach only], must_change_password, last_login_at) · `user_categories`
+- `users` (role: coach | subcoach | student, player_type [academy|member], membership_plan_id/start/end, active, phone, email, notes [head coach only], must_change_password, last_login_at) · `user_categories`
+- `membership_plans` (name, includes, price [text], months, description, active)
 - `categories` (= groups) · `courts` (name, position, active) · `settings` (app_name, club_name, day_start, day_end, slot_minutes)
 - `drills` (title, objective, level [all|beginner|intermediate|advanced|competition], duration_min, sets, reps, rest_sec, players, materials, setup, steps, keys, errors, variations, videos — long text fields are "one line = one item"; types, focus, places — comma lists, values in TYPES/FOCUS/PLACES of src/util.js and public/js/core.js) · `drill_categories` · `drill_images`
 - `plans` = class (type [academy|private|fitness], date, start_time, end_time, court_id, coach_id, category_id [required for academy, empty for private], location, title, notes, created_by) · `plan_players` (players named in private/fitness classes) · `plan_drills` (order, plus minutes/sets/reps/notes that override the drill's)

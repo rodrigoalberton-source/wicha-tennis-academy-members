@@ -1,5 +1,5 @@
 // Sign-in and profile.
-import { $, app, esc, api, go, toast, state, ROLES, catTags } from '../core.js';
+import { $, app, esc, api, go, toast, state, ROLES, catTags, isMember, memberTag, typeTags, parseISO, fmtShort } from '../core.js';
 
 export async function viewLogin() {
   if (state.me) return go('#/');
@@ -23,7 +23,8 @@ export async function viewLogin() {
     const btn = $('button', e.target);
     btn.disabled = true;
     try {
-      state.me = (await api('POST', '/api/login', { username: $('#u').value, password: $('#p').value })).user;
+      await api('POST', '/api/login', { username: $('#u').value, password: $('#p').value });
+      state.me = null; // the router loads the full profile (incl. membership) from /api/me
       go('#/');
     } catch (err) { $('#err').textContent = err.message; btn.disabled = false; }
   });
@@ -45,8 +46,19 @@ export async function viewProfile() {
     </form>`;
   app.innerHTML = forced ? `<h1>Welcome, ${esc(me.name.split(' ')[0])}!</h1>${pwForm}<button class="secondary" id="out">Sign out</button>` : `
     <h1>Profile</h1>
-    <div class="card"><p><strong>${esc(me.name)}</strong><br><span class="muted">${esc(me.username)} · ${ROLES[me.role]}</span></p>
+    <div class="card"><p><strong>${esc(me.name)}</strong><br><span class="muted">${esc(me.username)} · ${isMember(me) ? 'Member' : ROLES[me.role]}</span></p>
       ${me.categories.length ? `<p>${catTags(me.categories)}</p>` : ''}</div>
+    ${isMember(me) ? `<div class="card membership">
+      <h2>💳 My membership</h2>
+      <p>${memberTag(me.membership)}</p>
+      <dl class="kv">
+        <dt>Plan</dt><dd>${esc(me.membership.plan || 'Membership')}</dd>
+        <dt>Includes</dt><dd>${typeTags(me.membership.types.join(','))}</dd>
+        ${me.membership.start ? `<dt>Since</dt><dd>${esc(fmtShort(parseISO(me.membership.start)))}</dd>` : ''}
+        <dt>Valid until</dt><dd>${me.membership.end ? esc(parseISO(me.membership.end).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })) : 'No end date'}</dd>
+      </dl>
+      <p class="muted small">To renew or change your plan, talk to your coach.</p>
+    </div>` : ''}
     <form id="mf" class="card fields">
       <h2 class="full">My details</h2>
       <div class="full"><label>Name</label><input name="name" value="${esc(me.name)}" required></div>

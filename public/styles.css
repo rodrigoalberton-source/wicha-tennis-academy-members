@@ -305,3 +305,20 @@ form.must { border: 2px solid var(--sky); }
 .small-picker { max-height: 220px; margin-top: .4rem; }
 .filters.three-col { grid-template-columns: 2fr 1fr 1fr; }
 @media (max-width: 600px) { .filters.three-col { grid-template-columns: 1fr 1fr; } }
+
+/* Memberships */
+.tag.ok { background: #dcf3ea; color: #0b6b4f; }
+.tag.member { background: #efe4fb; color: #5b2a91; }
+.banner { padding: .75rem 1rem; border-left: 4px solid; }
+.banner.warn { background: #fdf6c7; border-color: #c9a400; color: #4d3f00; }
+.banner.bad { background: #fbe4e1; border-color: var(--danger); color: #7a1c13; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .75rem; }
+.stats .stat { display: flex; flex-direction: column; align-items: center; text-decoration: none; color: var(--text); padding: .6rem .3rem; margin: 0; }
+.stats .stat strong { font-size: 1.5rem; }
+.stats .stat.on { outline: 2px solid var(--royal); }
+.stats .s-soon strong { color: #a07f00; }
+.stats .s-expired strong { color: var(--danger); }
+.stats .s-active strong { color: #0b6b4f; }
+.membership h2 { margin: 0; }
+#memfs { border: 1px solid var(--line); border-radius: 12px; padding: .75rem; }
+#memfs legend { font-weight: 600; padding: 0 .3rem; }

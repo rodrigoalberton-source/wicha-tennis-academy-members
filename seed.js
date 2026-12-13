@@ -70,6 +70,17 @@ tx(() => {
   const coaches = [headCoach, ...['Ana', 'Bruno', 'Carla', 'Diego', 'Elena'].map((n) => user(n.toLowerCase(), `${n} (demo)`, 'subcoach'))];
   const player = user('player', 'Demo Player', 'student', [2]);
   const sofia = user('sofia', 'Sofia (demo)', 'student', [3]);
+  // Memberships: players from outside the academy (private lessons + fitness only)
+  const mplan = (name, includes, price, months, description) => Number(db.prepare('INSERT INTO membership_plans (name, includes, price, months, description) VALUES (?,?,?,?,?)')
+    .run(name, includes, price, months, description).lastInsertRowid);
+  const pfPlan = mplan('Private + Fitness', 'private,fitness', '$400 / month', 1, '4 private lessons + fitness sessions');
+  mplan('Fitness only', 'fitness', '$150 / month', 1, 'Fitness sessions and the fitness library');
+  mplan('Private lessons – 3 months', 'private', '$1,100', 3, '12 private lessons');
+  const dayISO = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const member = user('member', 'Mark Member (demo)', 'student');
+  db.prepare("UPDATE users SET player_type = 'member', membership_plan_id = ?, membership_start = ?, membership_end = ? WHERE id = ?").run(pfPlan, dayISO(-25), dayISO(5), member);
+  const lapsed = user('lapsed', 'Laura Expired (demo)', 'student');
+  db.prepare("UPDATE users SET player_type = 'member', membership_plan_id = ?, membership_start = ?, membership_end = ? WHERE id = ?").run(pfPlan, dayISO(-40), dayISO(-10), lapsed);
 
   const courts = db.prepare('SELECT id FROM courts ORDER BY position').all().map((c) => c.id);
   const iso = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -91,9 +102,11 @@ tx(() => {
   plan(0, '17:00', '18:00', 4, 6, null, '', 'Work on the second serve.', [[2, 25], [1, 20]], { type: 'private', players: [player] });
   plan(0, '20:00', '21:00', 4, 2, null, 'Sofia – match prep', '', [[5, 30], [2, 20]], { type: 'private', players: [sofia] });
   plan(0, '17:00', '18:00', null, 5, 3, 'High Performance – speed & power', 'Gym first, then court 6 if free.', [[7, 10], [8, 12], [9, 8], [10, 10]], { type: 'fitness', location: 'Gym' });
+  plan(0, '19:00', '20:00', 2, 4, null, 'Mark – private lesson', 'Member (outside the academy).', [[1, 25], [4, 20]], { type: 'private', players: [member] });
+  plan(1, '07:00', '07:45', null, 5, null, 'Mark – conditioning', '', [[7, 10], [8, 12], [10, 10]], { type: 'fitness', location: 'Gym', players: [member] });
   plan(1, '18:00', '18:45', null, 5, 2, 'Juniors – agility', '', [[3, 8], [7, 10], [9, 8]], { type: 'fitness', location: 'Court side' });
 });
 
 console.log('Sample data loaded.');
-console.log('Demo users (password demo123): ana, bruno, carla, diego, elena (coaches), player and sofia (players)');
+console.log('Demo users (password demo123): ana, bruno, carla, diego, elena (coaches), player and sofia (players), member (member, expires in 5 days), lapsed (expired member)');
 if (admin) console.log(`Head coach: ${admin.username} / ${admin.password}`);

@@ -33,6 +33,21 @@ export const checkedValues = (form, name) => $$(`input[name="${name}"]:checked`,
 export const state = { me: null, categories: [], settings: null };
 export const isStaff = () => !!state.me && ['coach', 'subcoach'].includes(state.me.role);
 export const isCoach = () => !!state.me && state.me.role === 'coach';
+// Members: players from outside the academy with a paid membership (private lessons + fitness only).
+export const isMember = (u = state.me) => !!u && u.role === 'student' && u.player_type === 'member';
+export const daysUntil = (s) => Math.round((parseISO(s) - parseISO(today())) / 86400000);
+// Membership status for a user (or the `membership` object from the API): { key, label, cls }.
+export function memberStatus(u) {
+  const end = u.membership_end ?? u.end;
+  const start = u.membership_start ?? u.start;
+  if (start && start > today()) return { key: 'upcoming', label: `Starts ${fmtShort(parseISO(start))}`, cls: 'level' };
+  if (!end) return { key: 'active', label: 'Active', cls: 'ok' };
+  const d = daysUntil(end);
+  if (d < 0) return { key: 'expired', label: `Expired ${fmtShort(parseISO(end))}`, cls: 'off' };
+  if (d <= 7) return { key: 'soon', label: d === 0 ? 'Expires today' : `Expires in ${d} day${d === 1 ? '' : 's'}`, cls: 'level' };
+  return { key: 'active', label: `Active until ${fmtShort(parseISO(end))}`, cls: 'ok' };
+}
+export const memberTag = (u) => { const s = memberStatus(u); return `<span class="tag ${s.cls}">${esc(s.label)}</span>`; };
 
 // Cleanup for the current view (timers, wake lock…). The router calls it when the screen changes.
 let cleanupFn = null;

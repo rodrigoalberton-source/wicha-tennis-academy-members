@@ -222,6 +222,76 @@ test('training types: academy, private lessons, fitness', async () => {
   assert.deepEqual(dup.body.players.map((x) => x.id), [p2]);
 });
 
+test('memberships: members only see private lessons and fitness while active', async () => {
+  // plans: coach only to write, staff can read
+  assert.equal((await sub.post('/api/membership-plans', { name: 'X' })).status, 403);
+  assert.equal((await coach.post('/api/membership-plans', { name: 'Bad', includes: ['academy'] })).status, 400);
+  const plan = await coach.post('/api/membership-plans', { name: 'Fitness only', includes: ['fitness'], price: '$99 / month', months: 1 });
+  assert.equal(plan.status, 200);
+  assert.equal(plan.body.includes, 'fitness');
+  const full = (await coach.post('/api/membership-plans', { name: 'Private + Fitness', includes: 'private,fitness', months: 3 })).body;
+  assert.equal((await coach.post('/api/membership-plans', { name: 'private + fitness', includes: 'fitness' })).status, 409);
+  assert.equal((await sub.get('/api/membership-plans')).status, 200);
+
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  const m = await coach.post('/api/users', { username: 'member1', name: 'Mia Member', role: 'student', password: 'secreta1', mustChange: false,
+    player_type: 'member', membership_plan_id: full.id, membership_start: '2020-01-01', membership_end: '2099-12-31', categories: [ids.juv] });
+  assert.equal(m.status, 200);
+  assert.equal(m.body.player_type, 'member');
+  assert.equal(m.body.membership_plan, 'Private + Fitness');
+  assert.equal(m.body.membership.status, 'active');
+  assert.equal((await coach.post('/api/users', { username: 'm2', name: 'M2', role: 'student', password: 'secreta1', player_type: 'member', membership_start: '2030-01-02', membership_end: '2030-01-01' })).status, 400);
+  const mem = client(); await mem.login('member1', 'secreta1');
+  const me = (await mem.get('/api/me')).body.user;
+  assert.equal(me.membership.active, true);
+  assert.deepEqual(me.membership.types, ['private', 'fitness']);
+
+  // classes: an academy class for their group (hidden), a private lesson with them, a fitness class for their group
+  const aDrill = (await coach.post('/api/drills', { title: 'Academy only drill', categories: [ids.juv] })).body.id;
+  const fDrill = (await coach.post('/api/drills', { title: 'Plank series', types: ['fitness'] })).body.id;
+  const acad = (await coach.post('/api/plans', { type: 'academy', date: '2031-03-01', start_time: '10:00', end_time: '11:00', category_id: ids.juv, drills: [{ drill_id: aDrill }] })).body;
+  const priv = (await coach.post('/api/plans', { type: 'private', date: '2031-03-01', start_time: '12:00', end_time: '13:00', players: [m.body.id] })).body;
+  const fit = (await coach.post('/api/plans', { type: 'fitness', date: '2031-03-01', start_time: '14:00', end_time: '15:00', location: 'Gym', category_id: ids.juv })).body;
+  const seen = (await mem.get('/api/plans?from=2031-03-01&to=2031-03-01')).body.map((x) => x.id).sort();
+  assert.deepEqual(seen, [priv.id, fit.id].sort());
+  assert.equal((await mem.get(`/api/plans/${acad.id}`)).status, 404);
+  assert.equal((await mem.get(`/api/drills/${aDrill}`)).status, 404);
+  assert.equal((await mem.get(`/api/drills/${fDrill}`)).status, 200); // fitness library
+  assert.ok(!(await mem.get('/api/drills')).body.some((d) => d.id === aDrill));
+  // an academy player in the same group still sees the academy class, not the private lesson
+  const ap = client(); await coach.post('/api/users', { username: 'acad1', name: 'Acad', role: 'student', password: 'secreta1', mustChange: false, categories: [ids.juv] });
+  await ap.login('acad1', 'secreta1');
+  assert.equal((await ap.get(`/api/plans/${acad.id}`)).status, 200);
+  assert.equal((await ap.get(`/api/plans/${priv.id}`)).status, 404);
+
+  // a fitness-only plan hides private lessons
+  await coach.put(`/api/users/${m.body.id}`, { membership_plan_id: plan.body.id });
+  assert.equal((await mem.get(`/api/plans/${priv.id}`)).status, 404);
+  assert.equal((await mem.get(`/api/plans/${fit.id}`)).status, 200);
+
+  // expired: can sign in, sees nothing
+  await coach.put(`/api/users/${m.body.id}`, { membership_plan_id: full.id, membership_end: '2021-01-01' });
+  assert.equal((await mem.get('/api/me')).body.user.membership.status, 'expired');
+  assert.equal((await mem.get('/api/plans?from=2031-03-01&to=2031-03-01')).body.length, 0);
+  assert.equal((await mem.get(`/api/drills/${fDrill}`)).status, 404);
+  assert.equal((await mem.get('/api/drills')).body.length, 0);
+
+  // renew: expired → starts today, plan months long
+  const r = await coach.post(`/api/users/${m.body.id}/renew`, {});
+  assert.equal(r.status, 200);
+  assert.equal(r.body.membership_start, today);
+  assert.equal(r.body.membership.status, 'active');
+  assert.equal((await mem.get(`/api/plans/${priv.id}`)).status, 200);
+  assert.equal((await sub.post(`/api/users/${m.body.id}/renew`, {})).status, 403);
+
+  // switching to academy clears the membership
+  const back = await coach.put(`/api/users/${m.body.id}`, { player_type: 'academy' });
+  assert.equal(back.body.membership_end, null);
+  assert.equal((await mem.get(`/api/plans/${acad.id}`)).status, 200);
+  // deleting a plan keeps the members
+  assert.equal((await coach.del(`/api/membership-plans/${plan.body.id}`)).status, 200);
+});
+
 test('spreadsheet import', async () => {
   const r = await coach.post('/api/drills/import', { drills: [
     { title: 'New 1', level: 'advanced', sets: '3', reps: '10', categories: 'Adults, Juniors', steps: 'a\nb' },

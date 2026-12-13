@@ -27,6 +27,10 @@ const PLACES = ['court', 'gym', 'outdoor', 'home'];
 // Keeps only allowed values from an array or comma list, returns "a,b".
 const pickList = (v, allowed) => [...new Set((Array.isArray(v) ? v : String(v || '').split(',')).map((x) => String(x).trim().toLowerCase()))]
   .filter((x) => allowed.includes(x)).join(',');
+const PLAYER_TYPES = ['academy', 'member'];
+// Today in the club's time zone (Miami), YYYY-MM-DD. Membership expiry is checked against this.
+const TZ = process.env.CLUB_TZ || 'America/New_York';
+const todayISO = () => new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const isStaff = (u) => !!u && STAFF.includes(u.role);
 
-module.exports = { HttpError, wrap, str, intOrNull, ids, isDate, isTime, ROLES, STAFF, LEVELS, TYPES, FOCUS, PLACES, pickList, isStaff };
+module.exports = { HttpError, wrap, str, intOrNull, ids, isDate, isTime, ROLES, STAFF, LEVELS, TYPES, FOCUS, PLACES, PLAYER_TYPES, pickList, todayISO, isStaff };

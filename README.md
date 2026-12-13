@@ -28,7 +28,7 @@ npm start         # open http://localhost:3000
 ```
 On first start the `coach` account is created and its password is printed in the console
 (or set it: `ADMIN_PASSWORD=somethingSafe npm start`). `npm run seed` also creates demo
-coaches (`ana`, `bruno`, `carla`, `diego`, `elena`) and a `player`, all with password `demo123`.
+coaches (`ana`, `bruno`, `carla`, `diego`, `elena`), players `player` and `sofia`, and members `member` (expires soon) and `lapsed` (expired), all with password `demo123`.
 
 **Head coach first steps:** Club → check hours and courts → Groups → Users (create the 6 coaches and the players) → Drills (add or import) → Today → **+** to create classes.
 

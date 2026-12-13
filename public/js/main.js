@@ -1,5 +1,6 @@
 // Router and app startup (single-page app with hash routes like #/drills).
-import { app, esc, api, go, state, isStaff, isCoach, runCleanup, bindVideos } from './core.js';
+import { app, esc, api, go, state, isStaff, isCoach, isMember, memberStatus, runCleanup, bindVideos } from './core.js';
+import { viewMemberships } from './views/members.js';
 import { viewDay, viewWeek, viewUpcoming } from './views/agenda.js';
 import { viewPlan, viewPlanForm, viewPractice } from './views/plans.js';
 import { viewDrills, viewDrill, viewDrillForm, viewImport } from './views/drills.js';
@@ -27,6 +28,7 @@ const routes = [
   [/^#\/user\/(\d+)\/edit$/, (q, id) => viewUserForm(Number(id), q)],
   [/^#\/user\/(\d+)$/, (q, id) => viewUser(Number(id), q)],
   [/^#\/groups$/, viewGroups],
+  [/^#\/memberships$/, viewMemberships],
   [/^#\/profile$/, viewProfile],
 ];
 
@@ -40,7 +42,7 @@ function navLinks() {
 }
 function section(path) {
   if (/^#\/(drill|drills)/.test(path)) return '#/drills';
-  if (/^#\/(club|users?|groups)/.test(path)) return '#/club';
+  if (/^#\/(club|users?|groups|memberships)/.test(path)) return '#/club';
   if (path === '#/week') return '#/week';
   if (path === '#/profile') return '#/profile';
   return '#/';
@@ -65,7 +67,8 @@ async function route() {
   const [m, fn, pub] = found;
   try {
     if (!pub) {
-      if (!state.me) {
+      // Members: reload every time, so a renewal (or expiry) shows up without signing out.
+      if (!state.me || isMember()) {
         try { state.me = (await api('GET', '/api/me')).user; } catch { return go('#/login'); }
       }
       // A temporary password (new account or reset by the head coach) must be replaced first.
@@ -79,9 +82,20 @@ async function route() {
     renderNav(path);
     window.scrollTo(0, 0);
     await fn(q, ...m.slice(1));
+    if (!pub && isMember()) memberBanner(path);
   } catch (e) {
     app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><a href="#/">Back to start</a></div>`;
   }
+}
+
+// Members whose membership has expired (or is about to) see a notice on every screen.
+function memberBanner(path) {
+  const s = memberStatus(state.me.membership || {});
+  if (s.key === 'active' || (path === '#/profile' && s.key !== 'expired')) return;
+  const msg = s.key === 'expired' ? '<strong>Your membership has expired.</strong> Private lessons and fitness sessions are hidden until it’s renewed. Contact your coach to renew.'
+    : s.key === 'upcoming' ? `Your membership starts soon (${esc(s.label.toLowerCase())}).`
+      : `<strong>${esc(s.label)}.</strong> Contact your coach to renew.`;
+  app.insertAdjacentHTML('afterbegin', `<div class="card banner ${s.key === 'expired' ? 'bad' : 'warn'}">${msg}</div>`);
 }
 
 window.addEventListener('hashchange', route);

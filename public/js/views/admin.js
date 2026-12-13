@@ -11,6 +11,7 @@ export function viewClub() {
     <h1>Club</h1>
     <div class="menu-grid">
       <a class="card card-link" href="#/users"><strong>👥 People</strong><span class="muted small">Coaches & players: contacts, logins, passwords</span></a>
+      <a class="card card-link" href="#/memberships"><strong>💳 Memberships</strong><span class="muted small">Outside members: plans, expiry, renewals</span></a>
       <a class="card card-link" href="#/groups"><strong>🏷️ Groups</strong><span class="muted small">Player groups</span></a>
       <a class="card card-link" href="#/drills/import"><strong>📄 Import drills</strong><span class="muted small">From Excel / Sheets</span></a>
       <a class="card card-link" href="/api/export" download><strong>💾 Backup</strong><span class="muted small">Download everything (JSON)</span></a>

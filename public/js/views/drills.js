@@ -1,6 +1,6 @@
 // Drill library: list, detail, form (with photos) and spreadsheet import.
 import {
-  $, app, esc, lines, api, go, toast, state, isStaff, isCoach, LEVELS, catTags, catOptions, catChecks, checked,
+  $, app, esc, lines, api, go, toast, state, isStaff, isCoach, isMember, LEVELS, catTags, catOptions, catChecks, checked,
   videosHtml, dosage, mediaUrl, plural, TYPES, FOCUS, PLACES, splitList, typeTags, listTags, valueChecks, checkedValues,
 } from '../core.js';
 import { uploadImage } from '../images.js';
@@ -39,9 +39,9 @@ export async function viewDrills(q) {
   app.innerHTML = `
     <div class="row spread"><h1>Drills</h1>
       ${isStaff() ? `<div class="row">${isCoach() ? '<a class="btn secondary" href="#/drills/import">Import</a>' : ''}<a class="btn" href="#/drill/new${type ? `?type=${type}` : ''}">+ New</a></div>` : ''}</div>
-    <div class="seg seg-4">
+    <div class="seg ${isMember() ? '' : 'seg-4'}">
       <a href="#/drills" class="${type ? '' : 'on'}">All</a>
-      ${Object.entries(TYPES).map(([k, t]) => `<a href="#/drills?type=${k}" class="${type === k ? 'on' : ''}">${t.icon} ${t.label} <span class="n">${count(k)}</span></a>`).join('')}
+      ${Object.entries(TYPES).filter(([k]) => !(isMember() && k === 'academy')).map(([k, t]) => `<a href="#/drills?type=${k}" class="${type === k ? 'on' : ''}">${t.icon} ${t.label} <span class="n">${count(k)}</span></a>`).join('')}
     </div>
     <div class="filters">
       <input id="q" type="search" placeholder="Search…" value="${esc(q.q || '')}">

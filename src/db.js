@@ -152,6 +152,23 @@ const migrations = [
     ALTER TABLE drills ADD COLUMN focus TEXT NOT NULL DEFAULT '';         -- comma list, see FOCUS in util.js
     ALTER TABLE drills ADD COLUMN places TEXT NOT NULL DEFAULT '';        -- comma list, see PLACES in util.js
   `),
+  // v4: memberships. Players are 'academy' (academy groups) or 'member' (outside the academy, paid membership:
+  // they only see private lessons and fitness, while their membership is active).
+  () => db.exec(`
+    CREATE TABLE membership_plans (
+      id          INTEGER PRIMARY KEY,
+      name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      includes    TEXT NOT NULL DEFAULT 'private,fitness',   -- comma list of class types the plan gives access to
+      price       TEXT NOT NULL DEFAULT '',                  -- display only for now, e.g. "$150 / month"
+      months      INTEGER,                                   -- default length, used to fill in the expiry date
+      description TEXT NOT NULL DEFAULT '',
+      active      INTEGER NOT NULL DEFAULT 1
+    );
+    ALTER TABLE users ADD COLUMN player_type TEXT NOT NULL DEFAULT 'academy';   -- academy | member (players only)
+    ALTER TABLE users ADD COLUMN membership_plan_id INTEGER REFERENCES membership_plans(id) ON DELETE SET NULL;
+    ALTER TABLE users ADD COLUMN membership_start TEXT;                         -- YYYY-MM-DD
+    ALTER TABLE users ADD COLUMN membership_end TEXT;                           -- YYYY-MM-DD, last day included
+  `),
 ];
 
 function migrate() {

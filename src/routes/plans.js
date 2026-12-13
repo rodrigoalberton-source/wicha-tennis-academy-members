@@ -3,6 +3,7 @@ const express = require('express');
 const { db, tx } = require('../db');
 const { HttpError, wrap, str, intOrNull, ids, isDate, isTime, isStaff, TYPES } = require('../util');
 const { requireAuth, requireStaff } = require('../auth');
+const { planVisibility } = require('../access');
 
 const router = express.Router();
 
@@ -33,9 +34,6 @@ function readPlan(id) {
 }
 
 // The head coach can edit everything; a staff coach only classes they created or are assigned to.
-// A player sees classes for their groups and classes they're named in (private lessons, fitness).
-const PLAYER_CAN_SEE = `(p.category_id IN (SELECT category_id FROM user_categories WHERE user_id = ?)
-  OR p.id IN (SELECT plan_id FROM plan_players WHERE user_id = ?))`;
 const canEdit = (user, plan) => user.role === 'coach' || plan.created_by === user.id || plan.coach_id === user.id;
 
 router.get('/plans', requireAuth, wrap((req) => {
@@ -49,8 +47,9 @@ router.get('/plans', requireAuth, wrap((req) => {
   if (TYPES.includes(q.type)) { where.push('p.type = ?'); params.push(q.type); }
   if (q.coach) { where.push('p.coach_id = ?'); params.push(q.coach === 'me' ? req.user.id : Number(q.coach)); }
   if (!isStaff(req.user)) {
-    where.push(PLAYER_CAN_SEE);
-    params.push(req.user.id, req.user.id);
+    const v = planVisibility(req.user); // see src/access.js
+    where.push(v.sql);
+    params.push(...v.params);
   }
   return db.prepare(`SELECT p.id, p.type, p.date, p.start_time, p.end_time, p.title, p.category_id, p.court_id, p.coach_id, p.created_by,
       p.location, c.name AS category_name, ct.name AS court_name, co.name AS coach_name, ${PLAYER_NAMES} AS player_names,
@@ -64,7 +63,8 @@ router.get('/plans', requireAuth, wrap((req) => {
 
 router.get('/plans/:id', requireAuth, wrap((req) => {
   const p = readPlan(Number(req.params.id));
-  if (!p || (!isStaff(req.user) && !db.prepare(`SELECT 1 FROM plans p WHERE p.id = ? AND ${PLAYER_CAN_SEE}`).get(p.id, req.user.id, req.user.id))) {
+  const v = isStaff(req.user) ? null : planVisibility(req.user);
+  if (!p || (v && !db.prepare(`SELECT 1 FROM plans p WHERE p.id = ? AND ${v.sql}`).get(p.id, ...v.params))) {
     throw new HttpError(404, 'Class not found');
   }
   p.can_edit = isStaff(req.user) && canEdit(req.user, p);
@@ -168,7 +168,7 @@ router.delete('/plans/:id', requireStaff, wrap((req) => {
 }));
 
 // Players to pick for private lessons / fitness sessions.
-router.get('/students', requireStaff, wrap(() => db.prepare(`SELECT u.id, u.name, u.username,
+router.get('/students', requireStaff, wrap(() => db.prepare(`SELECT u.id, u.name, u.username, u.player_type,
     (SELECT GROUP_CONCAT(category_id) FROM user_categories WHERE user_id = u.id) AS cats
   FROM users u WHERE u.role = 'student' AND u.active = 1 ORDER BY u.name`).all()
   .map((u) => ({ ...u, categories: u.cats ? u.cats.split(',').map(Number) : [], cats: undefined }))));

@@ -6,6 +6,7 @@ const path = require('node:path');
 const { db, tx, UPLOAD_DIR } = require('../db');
 const { HttpError, wrap, str, intOrNull, ids, LEVELS, TYPES, FOCUS, PLACES, pickList, isStaff } = require('../util');
 const { requireAuth, requireRole, requireStaff } = require('../auth');
+const { drillVisibility } = require('../access');
 
 const router = express.Router();
 const FILE_RE = /^[a-f0-9]{32}\.(jpg|png|webp)$/;
@@ -17,20 +18,19 @@ const TEXT_FIELDS = [['objective', 500], ['reps', 60], ['players', 100], ['mater
 const categoryIds = (drillId) => db.prepare('SELECT category_id FROM drill_categories WHERE drill_id = ?').all(drillId).map((r) => r.category_id);
 const images = (drillId) => db.prepare('SELECT id, filename, caption FROM drill_images WHERE drill_id = ? ORDER BY position, id').all(drillId);
 
-// A player can see a drill if it's in one of their groups, or in a class they can see
-// (a class for one of their groups, or a private/fitness class they're named in).
-const PLAYER_DRILLS = `SELECT dc.drill_id FROM drill_categories dc JOIN user_categories uc ON uc.category_id = dc.category_id WHERE uc.user_id = ?
-  UNION SELECT pd.drill_id FROM plan_drills pd JOIN plans p ON p.id = pd.plan_id
-    WHERE p.category_id IN (SELECT category_id FROM user_categories WHERE user_id = ?)
-       OR p.id IN (SELECT plan_id FROM plan_players WHERE user_id = ?)`;
-const studentCanSeeDrill = (userId, drillId) => !!db.prepare(`SELECT 1 FROM (${PLAYER_DRILLS}) WHERE drill_id = ?`).get(userId, userId, userId, drillId);
+// What a player can see is decided in src/access.js (academy players vs members).
+const studentCanSeeDrill = (user, drillId) => {
+  const v = drillVisibility(user);
+  return !!db.prepare(`SELECT 1 FROM drills d WHERE d.id = ? AND ${v.sql}`).get(drillId, ...v.params);
+};
 
 router.get('/drills', requireAuth, wrap((req) => {
   const where = [];
   const params = [];
   if (!isStaff(req.user)) {
-    where.push(`d.id IN (${PLAYER_DRILLS})`);
-    params.push(req.user.id, req.user.id, req.user.id);
+    const v = drillVisibility(req.user);
+    where.push(v.sql);
+    params.push(...v.params);
   }
   // ?type=fitness, ?focus=core, ?place=gym (stored as comma lists)
   for (const [q, col, allowed] of [['type', 'types', TYPES], ['focus', 'focus', FOCUS], ['place', 'places', PLACES]]) {
@@ -47,7 +47,7 @@ router.get('/drills', requireAuth, wrap((req) => {
 router.get('/drills/:id', requireAuth, wrap((req) => {
   const id = Number(req.params.id);
   const d = db.prepare('SELECT * FROM drills WHERE id = ?').get(id);
-  if (!d || (!isStaff(req.user) && !studentCanSeeDrill(req.user.id, id))) throw new HttpError(404, 'Drill not found');
+  if (!d || (!isStaff(req.user) && !studentCanSeeDrill(req.user, id))) throw new HttpError(404, 'Drill not found');
   d.categories = categoryIds(id);
   d.images = images(id);
   return d;

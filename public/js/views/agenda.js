@@ -1,7 +1,7 @@
 // Schedule: "Today" by court (staff), week view, and upcoming sessions (players).
 import {
   $, app, esc, api, go, state, isStaff, catOptions, iso, parseISO, addDays, weekStart, today, fmtDay, fmtDayShort, fmtShort,
-  toMin, fromMin, fmtTime, timeRangeShort, activeCourts, plural, TYPES, typeTag, classTitle, classWho,
+  toMin, fromMin, fmtTime, timeRangeShort, activeCourts, plural, TYPES, typeTag, classTitle, classWho, isMember,
 } from '../core.js';
 
 const planMeta = (p) => [
@@ -165,7 +165,8 @@ export async function viewUpcoming() {
   for (const p of plans) (byDay[p.date] ||= []).push(p);
   app.innerHTML = `
     <h1>My sessions</h1>
-    <p class="muted small">Your groups: ${myGroups.length ? myGroups.map((c) => `<span class="tag">${esc(c.name)}</span>`).join('') : 'none yet (ask your coach)'}</p>
+    ${isMember() ? `<p class="muted small">Your private lessons and fitness sessions${myGroups.length ? ` · ${myGroups.map((c) => `<span class="tag">${esc(c.name)}</span>`).join('')}` : ''}</p>`
+      : `<p class="muted small">Your groups: ${myGroups.length ? myGroups.map((c) => `<span class="tag">${esc(c.name)}</span>`).join('') : 'none yet (ask your coach)'}</p>`}
     ${Object.keys(byDay).length ? Object.entries(byDay).map(([d, list]) => `
       <section class="day ${d === from ? 'today' : ''}">
         <div class="day-head">${d === from ? 'Today · ' : ''}${esc(d === from ? fmtDay(d) : fmtDayShort(d))}</div>
