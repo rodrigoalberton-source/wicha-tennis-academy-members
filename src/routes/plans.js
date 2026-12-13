@@ -115,17 +115,18 @@ router.get('/feedback', headOnly, wrap((req) => ({
 // Checks whether the court or the coach is already busy at that time. Returns a warning (it never blocks saving).
 function checkConflicts(id, { date, start_time, end_time, court_id, coach_id }) {
   if (!start_time || !end_time) return null;
+  const out = [];
   const overlap = `p.date = ? AND p.start_time < ? AND p.end_time > ? AND p.id != ?`;
   const args = [date, end_time, start_time, id || 0];
   if (court_id) {
     const c = db.prepare(`${PLAN_SELECT} WHERE p.court_id = ? AND ${overlap}`).get(court_id, ...args);
-    if (c) return (`${c.court_name} is already booked from ${t12(c.start_time)} to ${t12(c.end_time)} (${whoOf(c)}${c.coach_name ? ', ' + c.coach_name : ''}).`);
+    if (c) out.push(`${c.court_name} is already booked from ${t12(c.start_time)} to ${t12(c.end_time)} (${whoOf(c)}${c.coach_name ? ', ' + c.coach_name : ''}).`);
   }
   if (coach_id) {
     const c = db.prepare(`${PLAN_SELECT} WHERE p.coach_id = ? AND ${overlap}`).get(coach_id, ...args);
-    if (c) return `${c.coach_name} already has a class from ${t12(c.start_time)} to ${t12(c.end_time)}${c.court_name ? ' on ' + c.court_name : ''}.`;
+    if (c) out.push(`${c.coach_name} already has a class from ${t12(c.start_time)} to ${t12(c.end_time)}${c.court_name ? ' on ' + c.court_name : ''}.`);
   }
-  return null;
+  return out.length ? out.join(' ') : null;
 }
 
 function savePlan(req, id) {

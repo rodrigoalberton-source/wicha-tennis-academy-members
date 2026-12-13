@@ -1,7 +1,7 @@
 // Classes: view, create/edit, and "practice mode" to follow along on court from a phone.
 import {
   $, app, esc, api, go, toast, state, isStaff, isCoach, LEVELS, catOptions, options, iso, parseISO, addDays, today, fmtDay,
-  toMin, fromMin, timeRange, dosage, fmtClock, onLeave, plural, TYPES, typeTag, splitList, classTitle,
+  toMin, fromMin, timeRange, dosage, fmtClock, onLeave, plural, TYPES, typeTag, splitList, classTitle, classWho,
 } from '../core.js';
 import { drillDetailHtml } from './drills.js';
 
@@ -101,10 +101,6 @@ export async function viewPlanForm(id, q) {
   const players = plan.players.map((x) => x.id);
   const studentById = Object.fromEntries(students.map((x) => [x.id, x]));
   for (const x of plan.players) studentById[x.id] ||= x; // inactive players already in the class
-  if (!state.categories.length && !students.length) {
-    app.innerHTML = `<div class="card">You need at least one group first. ${state.me.role === 'coach' ? '<a href="#/groups">Create groups</a>' : 'Ask the head coach to create one.'}</div>`;
-    return;
-  }
   const selected = plan.drills.map((d) => ({ drill_id: d.drill_id, minutes: d.minutes ?? '', sets: d.sets ?? '', reps: d.reps || '', notes: d.notes || '' }));
   const byId = Object.fromEntries(drills.map((d) => [d.id, d]));
   const courts = (s.courts || []).filter((c) => c.active || c.id === plan.court_id);
@@ -120,6 +116,7 @@ export async function viewPlanForm(id, q) {
         <div><label>To</label><input type="time" name="end_time" value="${esc(plan.end_time === '24:00' ? '23:59' : plan.end_time || '')}" step="300"></div>
         <div><label>Court</label><select name="court_id">${options(courts, plan.court_id, 'No court')}</select></div>
         <div><label>Coach</label><select name="coach_id">${options(coaches, plan.coach_id, 'Unassigned')}</select></div>
+        <div class="full hidden card banner warn" id="busy" role="alert"></div>
         <div class="full" id="locwrap"><label>Location <span class="muted small">(if not on a court)</span></label><input name="location" value="${esc(plan.location || '')}" placeholder="e.g. Gym · Track · Club house"></div>
         <div class="full" id="grpwrap"><label id="grplabel">Group</label><select name="category_id">${catOptions(plan.category_id, 'Choose…')}</select></div>
         <div class="full" id="plwrap"><label id="pllabel">Members</label>
@@ -149,6 +146,41 @@ export async function viewPlanForm(id, q) {
       form.end_time.value = fromMin(Math.min(1439, toMin(form.start_time.value) + slot));
     }
   });
+
+  // ---- Busy courts and coaches: warn as soon as the date/time/court/coach is picked (saving is still allowed) ----
+  const dayCache = {};
+  const dayPlans = async (d) => (dayCache[d] ||= api('GET', `/api/plans?from=${d}&to=${d}`).catch(() => []));
+  const label0 = (sel) => { for (const o of sel.options) o.dataset.label ||= o.textContent; };
+  label0(form.court_id); label0(form.coach_id);
+  let conflicts = [];
+  async function checkBusy() {
+    const d = form.date.value || today();
+    const st = form.start_time.value;
+    const en = form.end_time.value === '23:59' ? '24:00' : form.end_time.value;
+    const others = (await dayPlans(d)).filter((p) => p.id !== id && p.start_time && p.end_time);
+    const overl = st && en && en > st ? others.filter((p) => p.start_time < en && p.end_time > st) : [];
+    const who = (p) => [classWho(p), p.coach_name].filter(Boolean).join(' · ');
+    // mark the options that are taken at that time
+    for (const [sel, key] of [[form.court_id, 'court_id'], [form.coach_id, 'coach_id']]) {
+      for (const o of sel.options) {
+        const hit = o.value && overl.find((p) => String(p[key]) === o.value);
+        o.textContent = hit ? `${o.dataset.label} · busy ${timeRange(hit)}` : o.dataset.label;
+      }
+    }
+    conflicts = [];
+    const court = form.court_id.value && overl.find((p) => String(p.court_id) === form.court_id.value);
+    if (court) conflicts.push(`<strong>${esc(court.court_name)}</strong> is already taken ${esc(timeRange(court))} (${esc(who(court))}).`);
+    const coach = form.coach_id.value && overl.find((p) => String(p.coach_id) === form.coach_id.value);
+    if (coach) conflicts.push(`<strong>${esc(coach.coach_name)}</strong> already has a class ${esc(timeRange(coach))}${coach.court_name ? ` on ${esc(coach.court_name)}` : ''} (${esc(classTitle(coach))}).`);
+    const box = $('#busy');
+    box.innerHTML = conflicts.length ? `⚠️ ${conflicts.join('<br>⚠️ ')}<br><span class="small">You can still save, or pick another court, coach or time.</span>` : '';
+    box.classList.toggle('hidden', !conflicts.length);
+  }
+  for (const n of ['date', 'start_time', 'end_time', 'court_id', 'coach_id']) {
+    form[n].addEventListener('change', checkBusy);
+    form[n].addEventListener('input', checkBusy);
+  }
+  checkBusy();
   const totalMin = () => selected.reduce((t, x) => t + (Number(x.minutes) || byId[x.drill_id]?.duration_min || 0), 0);
   const showTotal = () => { const t = totalMin(); $('#total').textContent = t ? `· ${t} min` : ''; };
 
@@ -245,9 +277,12 @@ export async function viewPlanForm(id, q) {
       players: type === 'academy' ? [] : players, location: form.location.value,
       title: form.title.value, notes: form.notes.value, drills: selected,
     };
+    await checkBusy();
+    const asked = conflicts.length > 0;
+    if (asked && !confirm(`${$('#busy').innerText.replace(/\n?You can still save.*$/s, '')}\n\nSave anyway?`)) return;
     try {
       const r = await api(id ? 'PUT' : 'POST', id ? `/api/plans/${id}` : '/api/plans', body);
-      if (r.warning) alert(`Class saved.\n\nHeads-up: ${r.warning}`); else toast('Class saved');
+      if (r.warning && !asked) alert(`Class saved.\n\nHeads-up: ${r.warning}`); else toast('Class saved');
       go(`#/plan/${r.id}`);
     } catch (err) { $('#err').textContent = err.message; $('#err').scrollIntoView({ block: 'center' }); }
   });
