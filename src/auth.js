@@ -23,10 +23,10 @@ function loadUser(req, res, next) {
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : parseCookies(req.headers.cookie)[COOKIE];
   req.user = null;
   if (token) {
-    const row = db.prepare(`SELECT u.id, u.username, u.name, u.role, u.active, s.expires_at
+    const row = db.prepare(`SELECT u.id, u.username, u.name, u.role, u.active, u.must_change_password, s.expires_at
       FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`).get(token);
     if (row && row.expires_at > Date.now() && row.active) {
-      req.user = { id: row.id, username: row.username, name: row.name, role: row.role };
+      req.user = { id: row.id, username: row.username, name: row.name, role: row.role, must_change: !!row.must_change_password };
       req.token = token;
     }
   }
@@ -63,10 +63,12 @@ router.post('/login', wrap((req, res) => {
   }
   loginAttempts.delete(req.ip);
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+  db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(user.id);
   const token = crypto.randomBytes(32).toString('base64url');
   db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)').run(token, user.id, Date.now() + SESSION_DAYS * 864e5);
   res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: SECURE_COOKIE, maxAge: SESSION_DAYS * 864e5, path: '/' });
-  const body = { user: { id: user.id, username: user.username, name: user.name, role: user.role, categories: userCategoryIds(user.id) } };
+  const body = { user: { id: user.id, username: user.username, name: user.name, role: user.role,
+    must_change: !!user.must_change_password, categories: userCategoryIds(user.id) } };
   if (req.body.wantToken) body.token = token; // for the native app
   return body;
 }));
@@ -77,14 +79,18 @@ router.post('/logout', wrap((req, res) => {
   return { ok: true };
 }));
 
-router.get('/me', requireAuth, wrap((req) => ({ user: { ...req.user, categories: userCategoryIds(req.user.id) } })));
+router.get('/me', requireAuth, wrap((req) => {
+  const c = db.prepare('SELECT phone, email FROM users WHERE id = ?').get(req.user.id);
+  return { user: { ...req.user, ...c, categories: userCategoryIds(req.user.id) } };
+}));
 
 router.post('/me/password', requireAuth, wrap((req) => {
   const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
   if (!verifyPassword(String(req.body.current || ''), row.password_hash)) throw new HttpError(400, 'Your current password is incorrect');
-  const nueva = String(req.body.next || '');
-  if (nueva.length < 6) throw new HttpError(400, 'The new password must be at least 6 characters');
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(nueva), req.user.id);
+  const newPw = String(req.body.next || '');
+  if (newPw.length < 6) throw new HttpError(400, 'The new password must be at least 6 characters');
+  if (newPw === String(req.body.current)) throw new HttpError(400, 'Choose a password different from the current one');
+  db.prepare('UPDATE users SET password_hash = ?, must_change_password = 0 WHERE id = ?').run(hashPassword(newPw), req.user.id);
   db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(req.user.id, req.token);
   return { ok: true };
 }));

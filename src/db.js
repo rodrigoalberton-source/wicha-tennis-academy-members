@@ -112,6 +112,14 @@ const migrations = [
       notes    TEXT NOT NULL DEFAULT ''
     );
   `),
+  // v2: contact details and "must change password" for user profiles
+  () => db.exec(`
+    ALTER TABLE users ADD COLUMN phone TEXT NOT NULL DEFAULT '';
+    ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT '';
+    ALTER TABLE users ADD COLUMN notes TEXT NOT NULL DEFAULT '';          -- private notes, head coach only
+    ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE users ADD COLUMN last_login_at TEXT;
+  `),
 ];
 
 function migrate() {
@@ -163,28 +171,13 @@ function setSetting(key, value) {
 }
 
 // First boot: default courts and the head coach user.
-// One-time head coach password reset, applied once per id on startup (the 'admin_reset' setting remembers it).
-// Used when the first-boot password was lost. Safe to delete once applied; to reset again, change the id and hash.
-const ADMIN_RESET = { id: 'r1', hash: 'scrypt$6d2f3c644c171999032c5415392f1213$0c3e6d0f46ad3007c46a4531cfd3fea9c41d771beedb7e50f7402845c0deae10991d3630c9467d084d3a3ed2e180ccdb9c9ae1f47ac51ae20b0da465661954de' };
-function applyAdminReset() {
-  if (!ADMIN_RESET || getSettings().admin_reset === ADMIN_RESET.id) return;
-  const coach = db.prepare("SELECT id FROM users WHERE role = 'coach' ORDER BY id LIMIT 1").get();
-  if (!coach) return;
-  tx(() => {
-    db.prepare('UPDATE users SET password_hash = ?, active = 1 WHERE id = ?').run(ADMIN_RESET.hash, coach.id);
-    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(coach.id);
-    setSetting('admin_reset', ADMIN_RESET.id);
-  });
-  console.log('Head coach password was reset (ADMIN_RESET ' + ADMIN_RESET.id + ').');
-}
-
 function bootstrap() {
   if (db.prepare('SELECT COUNT(*) AS n FROM courts').get().n === 0) {
     const n = Number(process.env.COURTS) || 6;
     const ins = db.prepare('INSERT INTO courts (name, position) VALUES (?,?)');
     for (let i = 1; i <= n; i++) ins.run(`Court ${i}`, i);
   }
-  if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0) { applyAdminReset(); return null; }
+  if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0) return null;
   const username = process.env.ADMIN_USER || 'coach';
   const password = process.env.ADMIN_PASSWORD || crypto.randomBytes(6).toString('base64url');
   db.prepare('INSERT INTO users (username, name, password_hash, role) VALUES (?,?,?,?)')

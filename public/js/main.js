@@ -3,7 +3,8 @@ import { app, esc, api, go, state, isStaff, isCoach, runCleanup, bindVideos } fr
 import { viewDay, viewWeek, viewUpcoming } from './views/agenda.js';
 import { viewPlan, viewPlanForm, viewPractice } from './views/plans.js';
 import { viewDrills, viewDrill, viewDrillForm, viewImport } from './views/drills.js';
-import { viewClub, viewUsers, viewGroups } from './views/admin.js';
+import { viewClub, viewGroups } from './views/admin.js';
+import { viewUsers, viewUser, viewUserForm } from './views/people.js';
 import { viewLogin, viewProfile } from './views/account.js';
 
 // [pattern, view, public?]
@@ -22,6 +23,9 @@ const routes = [
   [/^#\/drill\/(\d+)$/, (q, id) => viewDrill(Number(id))],
   [/^#\/club$/, viewClub],
   [/^#\/users$/, viewUsers],
+  [/^#\/user\/new$/, (q) => viewUserForm(null, q)],
+  [/^#\/user\/(\d+)\/edit$/, (q, id) => viewUserForm(Number(id), q)],
+  [/^#\/user\/(\d+)$/, (q, id) => viewUser(Number(id), q)],
   [/^#\/groups$/, viewGroups],
   [/^#\/profile$/, viewProfile],
 ];
@@ -36,7 +40,7 @@ function navLinks() {
 }
 function section(path) {
   if (/^#\/(drill|drills)/.test(path)) return '#/drills';
-  if (/^#\/(club|users|groups)/.test(path)) return '#/club';
+  if (/^#\/(club|users?|groups)/.test(path)) return '#/club';
   if (path === '#/week') return '#/week';
   if (path === '#/profile') return '#/profile';
   return '#/';
@@ -64,6 +68,8 @@ async function route() {
       if (!state.me) {
         try { state.me = (await api('GET', '/api/me')).user; } catch { return go('#/login'); }
       }
+      // A temporary password (new account or reset by the head coach) must be replaced first.
+      if (state.me.must_change && path !== '#/profile') return go('#/profile');
       if (!state.settings) {
         state.settings = await api('GET', '/api/settings');
         document.title = state.settings.app_name;

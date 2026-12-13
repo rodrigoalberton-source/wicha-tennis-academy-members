@@ -74,6 +74,47 @@ test('admin permissions', async () => {
   ids.court2 = s.body.courts[1].id;
 });
 
+test('people: contacts, reset password, must change, my profile', async () => {
+  // contact details and validation
+  const c = await coach.post('/api/users', { username: 'carla', name: 'Carla Diaz', role: 'subcoach', password: 'secreta1', phone: '(305) 555-0199', email: 'Carla@Example.com', notes: 'Mon/Wed' });
+  assert.equal(c.status, 200);
+  assert.equal(c.body.email, 'carla@example.com');
+  assert.equal(c.body.must_change_password, 1);
+  assert.equal((await coach.post('/api/users', { username: 'bad', name: 'Bad', role: 'subcoach', password: 'secreta1', email: 'nope' })).status, 400);
+  assert.equal((await coach.put(`/api/users/${c.body.id}`, { phone: 'call me' })).status, 400);
+  // rename username, keep it unique
+  assert.equal((await coach.put(`/api/users/${c.body.id}`, { username: 'ana' })).status, 409);
+  assert.equal((await coach.put(`/api/users/${c.body.id}`, { username: 'carla.d' })).body.username, 'carla.d');
+  // first sign-in reports must_change; changing the password clears it
+  const carla = client();
+  const l = await carla.login('carla.d', 'secreta1');
+  assert.equal(l.body.user.must_change, true);
+  assert.equal((await carla.post('/api/me/password', { current: 'secreta1', next: 'secreta1' })).status, 400);
+  assert.equal((await carla.post('/api/me/password', { current: 'secreta1', next: 'mypass99' })).status, 200);
+  assert.equal((await carla.get('/api/me')).body.user.must_change, false);
+  // only the head coach can reset; reset signs the user out and gives a temp password
+  assert.equal((await sub.post(`/api/users/${c.body.id}/reset-password`)).status, 403);
+  assert.equal((await coach.post(`/api/users/1/reset-password`)).status, 400);
+  const r = await coach.post(`/api/users/${c.body.id}/reset-password`);
+  assert.equal(r.status, 200);
+  assert.match(r.body.password, /^[a-z]+-\d{4}-[a-z]{2}$/);
+  assert.equal(r.body.user.must_change_password, 1);
+  assert.equal((await carla.get('/api/me')).status, 401);
+  assert.equal((await carla.login('carla.d', 'mypass99')).status, 401);
+  assert.equal((await carla.login('carla.d', r.body.password)).body.user.must_change, true);
+  // players and coaches can edit their own contact details, not other fields
+  const me = await carla.put('/api/me', { name: 'Carla D.', phone: '305-555-0100', email: 'carla@club.com', role: 'coach' });
+  assert.equal(me.status, 200);
+  const list = (await coach.get('/api/users')).body;
+  const row = list.find((u) => u.id === c.body.id);
+  assert.equal(row.role, 'subcoach');
+  assert.equal(row.phone, '305-555-0100');
+  assert.ok(row.last_login_at);
+  assert.equal(row.password_hash, undefined);
+  // notes are head coach only
+  assert.equal((await sub.get('/api/users')).status, 403);
+});
+
 test('drills: create, all fields and visibility', async () => {
   const r = await sub.post('/api/drills', {
     title: 'Crosscourt rally', level: 'intermediate', sets: 3, reps: '20 shots', rest_sec: 60, duration_min: 12,

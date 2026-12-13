@@ -29,29 +29,54 @@ export async function viewLogin() {
   });
 }
 
-export function viewProfile() {
+export async function viewProfile() {
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  app.innerHTML = `
+  const me = (await api('GET', '/api/me')).user;
+  Object.assign(state.me, me);
+  const forced = !!me.must_change;
+  const pwForm = `
+    <form id="pf" class="card stack ${forced ? 'must' : ''}">
+      <h2>${forced ? '🔑 Choose your own password' : 'Change password'}</h2>
+      ${forced ? '<p>You signed in with a temporary password. Pick a new one to continue.</p>' : ''}
+      <div><label>${forced ? 'Temporary password' : 'Current password'}</label><input type="password" name="current" autocomplete="current-password" required></div>
+      <div><label>New password <span class="muted small">(at least 6 characters)</span></label><input type="password" name="next" autocomplete="new-password" minlength="6" required></div>
+      <p class="error" id="err"></p>
+      <button type="submit" class="${forced ? 'big' : ''}">${forced ? 'Save and continue' : 'Change password'}</button>
+    </form>`;
+  app.innerHTML = forced ? `<h1>Welcome, ${esc(me.name.split(' ')[0])}!</h1>${pwForm}<button class="secondary" id="out">Sign out</button>` : `
     <h1>Profile</h1>
-    <div class="card"><p><strong>${esc(state.me.name)}</strong><br><span class="muted">${esc(state.me.username)} · ${ROLES[state.me.role]}</span></p>
-      ${state.me.categories.length ? `<p>${catTags(state.me.categories)}</p>` : ''}</div>
+    <div class="card"><p><strong>${esc(me.name)}</strong><br><span class="muted">${esc(me.username)} · ${ROLES[me.role]}</span></p>
+      ${me.categories.length ? `<p>${catTags(me.categories)}</p>` : ''}</div>
+    <form id="mf" class="card fields">
+      <h2 class="full">My details</h2>
+      <div class="full"><label>Name</label><input name="name" value="${esc(me.name)}" required></div>
+      <div><label>Phone</label><input name="phone" type="tel" value="${esc(me.phone)}" placeholder="(305) 555-0123"></div>
+      <div><label>Email</label><input name="email" type="email" value="${esc(me.email)}" autocapitalize="none" placeholder="name@email.com"></div>
+      <p class="error full" id="merr"></p>
+      <div class="full"><button type="submit">Save</button></div>
+    </form>
+    ${pwForm}
     <div class="card">
       <h2>📱 Install on your phone</h2>
       ${ios ? '<p>In Safari, tap <strong>Share</strong> (the square with an arrow) → <strong>Add to Home Screen</strong>.</p>'
         : '<p>In Chrome, tap the <strong>⋮</strong> menu → <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>'}
       <p class="muted small">It shows up as an icon and opens full screen, like an app.</p>
     </div>
-    <form id="pf" class="card stack">
-      <h2>Change password</h2>
-      <div><label>Current password</label><input type="password" name="current" autocomplete="current-password" required></div>
-      <div><label>New password</label><input type="password" name="next" autocomplete="new-password" minlength="6" required></div>
-      <p class="error" id="err"></p>
-      <button type="submit">Change password</button>
-    </form>
     <button class="secondary big" id="out">Sign out</button>`;
+  $('#mf')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try {
+      const r = await api('PUT', '/api/me', Object.fromEntries(new FormData(e.target)));
+      Object.assign(state.me, r.user); $('#merr').textContent = ''; toast('Saved');
+    } catch (err) { $('#merr').textContent = err.message; }
+  });
   $('#pf').addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { await api('POST', '/api/me/password', Object.fromEntries(new FormData(e.target))); e.target.reset(); toast('Password changed'); } catch (err) { $('#err').textContent = err.message; }
+    try {
+      await api('POST', '/api/me/password', Object.fromEntries(new FormData(e.target)));
+      e.target.reset(); toast('Password changed');
+      if (forced) { state.me.must_change = false; go('#/'); }
+    } catch (err) { $('#err').textContent = err.message; }
   });
   $('#out').addEventListener('click', async () => { await api('POST', '/api/logout', {}); state.me = null; go('#/login'); });
 }

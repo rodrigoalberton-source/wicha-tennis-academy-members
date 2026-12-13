@@ -1,5 +1,6 @@
 // Users, groups (categories), courts and club settings.
 const express = require('express');
+const crypto = require('node:crypto');
 const { db, tx, hashPassword, getSettings, setSetting } = require('../db');
 const { HttpError, wrap, str, ids, isTime, ROLES } = require('../util');
 const { requireAuth, requireRole, userCategoryIds } = require('../auth');
@@ -76,8 +77,9 @@ router.delete('/categories/:id', coachOnly, wrap((req) => {
 router.get('/coaches', requireRole('coach', 'subcoach'), wrap(() =>
   db.prepare("SELECT id, name, role FROM users WHERE role IN ('coach','subcoach') AND active = 1 ORDER BY name").all()));
 
+const USER_COLS = 'id, username, name, role, active, phone, email, notes, must_change_password, last_login_at, created_at';
 function readUser(id) {
-  const u = db.prepare('SELECT id, username, name, role, active, created_at FROM users WHERE id = ?').get(id);
+  const u = db.prepare(`SELECT ${USER_COLS} FROM users WHERE id = ?`).get(id);
   if (u) u.categories = userCategoryIds(id);
   return u;
 }
@@ -85,6 +87,24 @@ function saveUserCategories(userId, categories) {
   db.prepare('DELETE FROM user_categories WHERE user_id = ?').run(userId);
   const ins = db.prepare('INSERT OR IGNORE INTO user_categories (user_id, category_id) SELECT ?, id FROM categories WHERE id = ?');
   for (const c of ids(categories)) ins.run(userId, c);
+}
+const USERNAME_RE = /^[a-z0-9._-]{3,60}$/;
+const USERNAME_MSG = 'Username: at least 3 characters, only letters, numbers, dot, dash or underscore';
+// Contact fields shared by the head coach's form and "My profile".
+function contactFields(body, current = {}) {
+  const pick = (k, max) => (body[k] === undefined ? (current[k] || '') : str(body[k], max));
+  const email = pick('email', 120).toLowerCase();
+  const phone = pick('phone', 40);
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, 'That email doesn’t look right');
+  if (phone && !/^[0-9+()\-.\s]{7,40}$/.test(phone)) throw new HttpError(400, 'That phone number doesn’t look right');
+  return { email, phone };
+}
+// Readable temporary password, e.g. "court-4827-kp".
+function tempPassword() {
+  const words = ['ace', 'court', 'serve', 'volley', 'rally', 'smash', 'lob', 'spin', 'net', 'deuce', 'clay', 'match'];
+  const r = crypto.randomBytes(6);
+  const letters = 'abcdefghjkmnpqrstuvwxyz';
+  return `${words[r[0] % words.length]}-${1000 + (r.readUInt16BE(1) % 9000)}-${letters[r[3] % 23]}${letters[r[4] % 23]}`;
 }
 
 router.get('/users', coachOnly, wrap(() => db.prepare('SELECT id FROM users ORDER BY role, name').all().map((r) => readUser(r.id))));
@@ -94,14 +114,16 @@ router.post('/users', coachOnly, wrap((req) => {
   const name = str(req.body.name, 100);
   const { role } = req.body;
   const password = String(req.body.password || '');
-  if (!/^[a-z0-9._-]{3,60}$/.test(username)) throw new HttpError(400, 'Username: at least 3 characters, only letters, numbers, dot, dash or underscore');
+  if (!USERNAME_RE.test(username)) throw new HttpError(400, USERNAME_MSG);
   if (!name) throw new HttpError(400, 'Name is required');
   if (!ROLES.includes(role)) throw new HttpError(400, 'Invalid role');
   if (password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
+  const { email, phone } = contactFields(req.body);
   return tx(() => {
     if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'That username is already taken');
-    const id = Number(db.prepare('INSERT INTO users (username, name, password_hash, role) VALUES (?,?,?,?)')
-      .run(username, name, hashPassword(password), role).lastInsertRowid);
+    const id = Number(db.prepare(`INSERT INTO users (username, name, password_hash, role, phone, email, notes, must_change_password)
+      VALUES (?,?,?,?,?,?,?,?)`).run(username, name, hashPassword(password), role, phone, email, str(req.body.notes, 2000),
+      req.body.mustChange === false ? 0 : 1).lastInsertRowid);
     saveUserCategories(id, req.body.categories);
     return readUser(id);
   });
@@ -114,13 +136,22 @@ router.put('/users/:id', coachOnly, wrap((req) => {
   const name = str(req.body.name, 100) || u.name;
   const role = ROLES.includes(req.body.role) ? req.body.role : u.role;
   const active = req.body.active === undefined ? u.active : (req.body.active ? 1 : 0);
+  const username = req.body.username === undefined ? u.username : str(req.body.username, 60).toLowerCase();
+  if (!USERNAME_RE.test(username)) throw new HttpError(400, USERNAME_MSG);
   if (id === req.user.id && (role !== 'coach' || !active)) throw new HttpError(400, 'You can’t remove your own head coach role or deactivate yourself');
+  const { email, phone } = contactFields(req.body, u);
+  const notes = req.body.notes === undefined ? u.notes : str(req.body.notes, 2000);
   return tx(() => {
-    db.prepare('UPDATE users SET name = ?, role = ?, active = ? WHERE id = ?').run(name, role, active, id);
+    if (username !== u.username && db.prepare('SELECT 1 FROM users WHERE username = ? AND id != ?').get(username, id)) {
+      throw new HttpError(409, 'That username is already taken');
+    }
+    db.prepare('UPDATE users SET name = ?, username = ?, role = ?, active = ?, phone = ?, email = ?, notes = ? WHERE id = ?')
+      .run(name, username, role, active, phone, email, notes, id);
     if (req.body.password) {
       if (String(req.body.password).length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
-      db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(String(req.body.password)), id);
-      db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+      db.prepare('UPDATE users SET password_hash = ?, must_change_password = ? WHERE id = ?')
+        .run(hashPassword(String(req.body.password)), id === req.user.id || req.body.mustChange === false ? 0 : 1, id);
+      if (id !== req.user.id) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
     }
     if (!active) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
     if (req.body.categories) saveUserCategories(id, req.body.categories);
@@ -128,11 +159,34 @@ router.put('/users/:id', coachOnly, wrap((req) => {
   });
 }));
 
+// Forgotten password: the head coach generates a temporary one, shown once, and the user must change it after signing in.
+router.post('/users/:id/reset-password', coachOnly, wrap((req) => {
+  const id = Number(req.params.id);
+  const u = db.prepare('SELECT id FROM users WHERE id = ?').get(id);
+  if (!u) throw new HttpError(404, 'User not found');
+  if (id === req.user.id) throw new HttpError(400, 'Change your own password from Profile');
+  const password = tempPassword();
+  tx(() => {
+    db.prepare('UPDATE users SET password_hash = ?, must_change_password = 1 WHERE id = ?').run(hashPassword(password), id);
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+  });
+  return { password, user: readUser(id) };
+}));
+
 router.delete('/users/:id', coachOnly, wrap((req) => {
   const id = Number(req.params.id);
   if (id === req.user.id) throw new HttpError(400, 'You can’t delete your own account');
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
   return { ok: true };
+}));
+
+// "My profile": anyone can update their own name and contact details.
+router.put('/me', requireAuth, wrap((req) => {
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  const name = str(req.body.name, 100) || u.name;
+  const { email, phone } = contactFields(req.body, u);
+  db.prepare('UPDATE users SET name = ?, phone = ?, email = ? WHERE id = ?').run(name, phone, email, u.id);
+  return { user: { id: u.id, username: u.username, name, role: u.role, phone, email } };
 }));
 
 module.exports = router;

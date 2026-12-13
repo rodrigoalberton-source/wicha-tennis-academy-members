@@ -46,7 +46,9 @@ tx(() => {
   });
 
   const user = (username, name, role, groups = []) => {
-    const id = Number(db.prepare('INSERT INTO users (username, name, password_hash, role) VALUES (?,?,?,?)').run(username, name, hashPassword('demo123'), role).lastInsertRowid);
+    const n = db.prepare('SELECT COUNT(*) AS n FROM users').get().n; // fake 555 numbers, reserved for fiction
+    const id = Number(db.prepare('INSERT INTO users (username, name, password_hash, role, phone, email) VALUES (?,?,?,?,?,?)')
+      .run(username, name, hashPassword('demo123'), role, `(305) 555-01${String(10 + n).padStart(2, '0')}`, `${username}@example.com`).lastInsertRowid);
     groups.forEach((gi) => db.prepare('INSERT INTO user_categories VALUES (?,?)').run(id, groupIds[gi - 1]));
     return id;
   };

@@ -36,7 +36,8 @@ public/index.html      SPA shell
 public/styles.css      styles (mobile-first, bottom tab bar on phones)
 public/js/main.js      router + menu
 public/js/core.js      api(), state, helpers (esc, dates, videos, dosage)
-public/js/views/*.js   screens: agenda, plans (incl. practice mode), drills (incl. import), admin, account
+public/js/views/*.js   screens: agenda, plans (incl. practice mode), drills (incl. import), admin (club, groups),
+                       people (head coach: coaches/players, contacts, password resets), account (login, profile)
 public/js/csv.js       CSV/spreadsheet parser + template
 public/js/images.js    resize and upload photos
 public/brand/          academy logos and icons (from the website)
@@ -57,6 +58,14 @@ npm test         # ALWAYS run before committing
 In the database and API, player groups are called `categories` and a class is a `plan`. In the UI they are **Groups** and **Classes**.
 Keep the internal names (renaming tables is not worth the risk); use the UI names in all user-facing text.
 
+## Accounts and passwords
+- Club → **People** (head coach only): list of coaches/players with search; each profile has Call / WhatsApp / Text / Email buttons,
+  username, contact details, groups, last sign-in and private notes.
+- Passwords are stored hashed and can never be shown. New accounts and **Reset password** create a temporary password, shown once
+  with Copy / WhatsApp / Text / Email buttons. `must_change_password = 1` then forces the user to pick their own on the Profile screen
+  (the router redirects every route to `#/profile` until they do).
+- Everyone can edit their own name, phone and email in Profile (`PUT /api/me`).
+
 ## Rules for changes
 1. **Database**: never edit a migration that has already run in production. Append a new function to the `migrations` array in `src/db.js` (`ALTER TABLE …`). They run automatically on startup (`PRAGMA user_version`).
 2. **Permissions** are ALWAYS enforced on the server (views only hide buttons). For a new route use `requireAuth` / `requireStaff` / `requireRole('coach')` and, if it returns data to players, filter by their groups as `plans.js`/`drills.js` do. Add a test.
@@ -67,7 +76,7 @@ Keep the internal names (renaming tables is not worth the risk); use the UI name
 7. Supported videos: YouTube, Instagram (reels), Vimeo, TikTok, Google Drive. To add one: `videoEmbed()` in core.js + `FRAME_SRC` in src/app.js.
 
 ## Data model (summary)
-- `users` (role: coach | subcoach | student, active) · `user_categories`
+- `users` (role: coach | subcoach | student, active, phone, email, notes [head coach only], must_change_password, last_login_at) · `user_categories`
 - `categories` (= groups) · `courts` (name, position, active) · `settings` (app_name, club_name, day_start, day_end, slot_minutes)
 - `drills` (title, objective, level [all|beginner|intermediate|advanced|competition], duration_min, sets, reps, rest_sec, players, materials, setup, steps, keys, errors, variations, videos — long text fields are "one line = one item") · `drill_categories` · `drill_images`
 - `plans` = class (date, start_time, end_time, court_id, coach_id, category_id, title, notes, created_by) · `plan_drills` (order, plus minutes/sets/reps/notes that override the drill's)
@@ -90,4 +99,4 @@ Planned URL: `members.wichatennisacademy.com` (Render), linked from the website'
 - [ ] Offline mode (service worker) for courts with poor signal.
 - [ ] Native app with Expo/React Native using the same API.
 - [ ] Clean up orphaned photos (uploaded but never saved to a drill).
-- [ ] Password reset by email (today the head coach resets it from Users).
+- [ ] Self-service password reset by email (today the head coach resets it from Club → People and sends the temporary password by WhatsApp/text/email).

@@ -48,7 +48,7 @@ api.get('/export', auth.requireRole('coach'), wrap((req, res) => {
   const tables = ['settings', 'categories', 'courts', 'drills', 'drill_categories', 'drill_images', 'plans', 'plan_drills', 'user_categories'];
   const out = { exported_at: new Date().toISOString() };
   for (const t of tables) out[t] = db.prepare(`SELECT * FROM ${t}`).all();
-  out.users = db.prepare('SELECT id, username, name, role, active, created_at FROM users').all();
+  out.users = db.prepare('SELECT id, username, name, role, active, phone, email, notes, last_login_at, created_at FROM users').all();
   res.set('Content-Disposition', `attachment; filename="backup-${new Date().toISOString().slice(0, 10)}.json"`);
   return out;
 }));

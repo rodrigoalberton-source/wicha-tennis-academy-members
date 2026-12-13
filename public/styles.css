@@ -242,3 +242,32 @@ body.practice main { padding-top: max(.5rem, env(safe-area-inset-top)); padding-
 .pr-nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: .6rem; padding: .75rem 1rem calc(.75rem + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid var(--line); z-index: 30; }
 .pr-nav button { flex: 1; padding: .95rem; font-size: 1.1rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- People (head coach) ---------- */
+.seg { display: flex; background: var(--stone); border-radius: 12px; padding: 4px; margin: .25rem 0 .75rem; }
+.seg a { flex: 1; text-align: center; padding: .55rem .5rem; border-radius: 9px; text-decoration: none; color: var(--text); font-weight: 600; font-size: .95rem; }
+.seg a.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(10, 20, 51, .12); }
+#q { margin-bottom: .75rem; }
+.person { display: flex; align-items: center; gap: .75rem; text-decoration: none; color: inherit; padding: .75rem .9rem; }
+.person:hover { background: #faf8f3; }
+.person-main { flex: 1; min-width: 0; line-height: 1.35; }
+.person .chev { color: var(--muted); font-size: 1.5rem; }
+.avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; font-weight: 700; letter-spacing: .02em; }
+.avatar.off { background: #b8b2a6; }
+.avatar.big { width: 64px; height: 64px; font-size: 1.4rem; }
+.profile-head { display: flex; align-items: center; gap: 1rem; }
+.profile-head h1 { margin: 0; }
+.profile-head p { margin: .1rem 0 0; }
+.contact-row, .share-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: .5rem; margin-bottom: .75rem; }
+.contact-row .btn, .share-row .btn, .share-row button { text-align: center; justify-content: center; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: .55rem 1rem; margin: 0; }
+.kv dt { color: var(--muted); font-size: .9rem; }
+.kv dd { margin: 0; overflow-wrap: anywhere; }
+.kv .pre { white-space: pre-wrap; }
+.creds { border: 2px solid var(--sky); background: #f2fbff; }
+.creds .pw { font-size: 1.25rem; letter-spacing: .03em; color: var(--ink); }
+.creds .share-row { margin: .9rem 0 0; }
+form.must { border: 2px solid var(--sky); }
+.pwrow { display: flex; gap: .5rem; }
+.pwrow input { flex: 1; min-width: 0; }
+.contact-row .btn { padding-left: .4rem; padding-right: .4rem; font-size: .9rem; }
