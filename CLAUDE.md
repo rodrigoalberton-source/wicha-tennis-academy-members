@@ -3,8 +3,8 @@
 Claude reads this file automatically when it opens the project. It explains what this is, how it's built and how to continue.
 
 ## What it is
-Members area for **Wicha Tennis** (the business's existing website: wichatennis.com — confirm the exact domain with the owner). Used by the head coach,
-~6 coaches and the players at **Coral Oaks** (6 courts). **Everything is in English** (US), designed **mobile-first**: coaches and players use it from their phones on court.
+Members area for **Wicha Tennis Academy** (website: https://www.wichatennisacademy.com — Astro site on Vercel, separate repo). Head coach: Cesar Wicha.
+Used by the head coach, ~6 coaches and the players at **Coral Oaks Tennis Club**, Pinecrest, Miami (12 Har-Tru clay courts; the academy uses 6). **Everything is in English** (US), designed **mobile-first**: coaches and players use it from their phones on court.
 
 - The **head coach** (role `coach`) loads drills (photos, videos, steps, sets, reps, rest…), creates users, groups and courts.
 - **Coaches** (role `subcoach` in the code, shown as "Coach") add drills and create/edit their own classes (court + time + group + list of drills).
@@ -39,6 +39,8 @@ public/js/core.js      api(), state, helpers (esc, dates, videos, dosage)
 public/js/views/*.js   screens: agenda, plans (incl. practice mode), drills (incl. import), admin, account
 public/js/csv.js       CSV/spreadsheet parser + template
 public/js/images.js    resize and upload photos
+public/brand/          academy logos and icons (from the website)
+public/fonts/          self-hosted Montserrat + Cormorant Garamond
 test/api.test.js       API tests (npm test)
 docs/drills-template.csv  sample import file
 ```
@@ -70,9 +72,14 @@ Keep the internal names (renaming tables is not worth the risk); use the UI name
 - `drills` (title, objective, level [all|beginner|intermediate|advanced|competition], duration_min, sets, reps, rest_sec, players, materials, setup, steps, keys, errors, variations, videos — long text fields are "one line = one item") · `drill_categories` · `drill_images`
 - `plans` = class (date, start_time, end_time, court_id, coach_id, category_id, title, notes, created_by) · `plan_drills` (order, plus minutes/sets/reps/notes that override the drill's)
 
+## Branding
+Matches wichatennisacademy.com: CSS variables in `public/styles.css` (`--ink #0a1433`, `--navy #111f4d`, `--royal #2e469e`, `--sky #02befe`, `--bg #f7f4ee` ivory, `--stone #ece6db`),
+fonts Montserrat (body) + Cormorant Garamond (h1), self-hosted in `public/fonts/` (no third-party requests), logos in `public/brand/` copied from the website.
+Planned URL: `members.wichatennisacademy.com` (Render), linked from the website's header/footer.
+
 ## Open questions for the owner
 - Club hours: currently 5:00 PM – 12:00 AM with 60-minute slots (the owner said "5 to 12"). Changeable in Club settings.
-- Exact domain of the existing website (wichatennis.com did not resolve when tested).
+- Which 6 of Coral Oaks' 12 courts the academy uses (courts are named "Court 1–6" by default; rename them in Club settings to match the real numbers).
 
 ## Next-step ideas (by value)
 - [ ] Mark a session as done / player attendance; player comments.

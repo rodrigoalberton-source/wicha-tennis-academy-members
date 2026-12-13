@@ -7,9 +7,9 @@ export async function viewLogin() {
   document.title = s.app_name;
   app.innerHTML = `
     <div class="login card">
-      <img class="logo" src="/icon.svg" alt="">
-      <h1 class="center">${esc(s.app_name)}</h1>
-      <p class="center muted">Members area${s.club_name ? ` · ${esc(s.club_name)}` : ''}</p>
+      <img class="logo" src="/brand/double-logo-color.png" alt="Wicha Tennis · Coral Oaks">
+      <h1 class="center">Members</h1>
+      <p class="center muted">${esc(s.app_name)}${s.club_name ? ` · ${esc(s.club_name)}` : ''}</p>
       <form id="f" class="stack">
         <div><label for="u">Username</label><input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" required></div>
         <div><label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required></div>

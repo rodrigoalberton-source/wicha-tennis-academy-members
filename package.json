@@ -1,5 +1,5 @@
 {
-  "name": "wicha-tennis-members",
+  "name": "wicha-tennis-academy-members",
   "version": "0.2.0",
   "description": "Members area for tennis coaches: drills with photos/videos, classes by court and time, mobile practice mode.",
   "main": "server.js",

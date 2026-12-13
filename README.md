@@ -1,6 +1,6 @@
-# Wicha Tennis · Members Area
+# Wicha Tennis Academy · Members Area
 
-A mobile-first web app where the head coach loads all of their drills, schedules classes by **court, time and group**, and coaches and players sign in with a **username and password** to follow along on their phones.
+A mobile-first web app for [Wicha Tennis Academy](https://www.wichatennisacademy.com) at Coral Oaks Tennis Club, where the head coach loads all of their drills, schedules classes by **court, time and group**, and coaches and players sign in with a **username and password** to follow along on their phones.
 
 > For developers / Claude: see **[CLAUDE.md](CLAUDE.md)**.
 
@@ -44,16 +44,19 @@ It needs a Node host with a **persistent disk** (that's where the database and p
 ### Option B — Railway / Fly.io / a VPS
 There's a `Dockerfile`. Mount a volume at `/data` (the image already uses `DATA_DIR=/data`).
 
-### Connect it to the existing website
-1. In Render (Settings → Custom Domains) add `members.wichatennis.com`.
-2. In the domain's DNS, create a **CNAME** record `members` → the address Render shows.
-3. On the current website add a **"Members Login"** button or menu item linking to `https://members.wichatennis.com`:
-   - **WordPress**: Appearance → Menus → Custom Links.
-   - **Wix**: Site Menu → Add → Link → Web address.
-   - **Squarespace**: Pages → + → Link.
-   - **GoDaddy**: edit the menu → add an external link.
+### Connect it to wichatennisacademy.com
+The academy website is built with **Astro** and hosted on **Vercel**. The members app runs separately (it needs a database and a disk, which Vercel doesn't provide) on its own subdomain:
 
-(It can also be embedded in a page with an `<iframe>` by setting `FRAME_ANCESTORS=https://wichatennis.com`, but a direct link works better on phones.)
+1. In Render (Settings → Custom Domains) add `members.wichatennisacademy.com`.
+2. Add a **CNAME** record `members` → the address Render shows, wherever the domain's DNS is managed
+   (if it's on Vercel: Vercel dashboard → Domains → `wichatennisacademy.com` → DNS Records).
+3. In the website's code, add a **"Members"** link to `https://members.wichatennisacademy.com` in the header navigation
+   (next to "Book a Trial") and in the footer. With Claude Code in the website's repository: *"add a Members link to the header and footer pointing to https://members.wichatennisacademy.com"*. Vercel redeploys on push.
+
+(It can also be embedded in a page with an `<iframe>` by setting `FRAME_ANCESTORS=https://www.wichatennisacademy.com`, but a direct link works better on phones.)
+
+### Branding
+Colors (navy `#0A1433`, royal `#2E469E`, sky `#02BEFE`, ivory `#F7F4EE`), fonts (Montserrat + Cormorant Garamond, self-hosted in `public/fonts/`) and logos (`public/brand/`) match the academy website.
 
 ## Environment variables
 | Variable | Purpose |

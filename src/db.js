@@ -146,8 +146,8 @@ function tx(fn) {
 
 // ---------- Club settings ----------
 const DEFAULT_SETTINGS = {
-  app_name: process.env.APP_NAME || 'Wicha Tennis',
-  club_name: 'Coral Oaks',
+  app_name: process.env.APP_NAME || 'Wicha Tennis Academy',
+  club_name: 'Coral Oaks Tennis Club',
   day_start: '17:00',
   day_end: '24:00',
   slot_minutes: '60',

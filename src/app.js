@@ -19,7 +19,7 @@ app.use((req, res, next) => {
   res.set('Content-Security-Policy', [
     "default-src 'self'", "img-src 'self' data: blob:", "style-src 'self'", "script-src 'self'",
     `frame-src ${FRAME_SRC.join(' ')}`,
-    // FRAME_ANCESTORS: domains allowed to show this app inside an <iframe> (e.g. https://wichatennis.com)
+    // FRAME_ANCESTORS: domains allowed to show this app inside an <iframe> (e.g. https://www.wichatennisacademy.com)
     `frame-ancestors 'self' ${process.env.FRAME_ANCESTORS || ''}`.trim(),
   ].join('; '));
   next();

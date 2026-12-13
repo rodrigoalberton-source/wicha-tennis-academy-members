@@ -9,7 +9,7 @@ if (db.prepare('SELECT COUNT(*) AS n FROM drills').get().n > 0) {
   process.exit(0);
 }
 
-const GROUPS = [['Red Ball', 'Ages 8 and under'], ['Juniors', 'Ages 9–14'], ['High Performance', 'Tournament players'], ['Adults', 'Recreational & intermediate']];
+const GROUPS = [['Junior Development', 'Ages 8–12'], ['Juniors', 'Ages 12–16'], ['High Performance', 'Tournament, college and pro track'], ['Adults', 'Adult training']];
 
 const DRILLS = [
   { title: 'Crosscourt forehand rally', objective: 'Consistency and depth on the crosscourt forehand', level: 'intermediate', duration_min: 12,
@@ -61,7 +61,7 @@ tx(() => {
       .run(iso(day), start, end, courts[court - 1], coaches[coach - 1], groupIds[group - 1], title, notes, headCoach).lastInsertRowid);
     list.forEach(([di, min, n], i) => db.prepare('INSERT INTO plan_drills (plan_id, drill_id, position, minutes, notes) VALUES (?,?,?,?,?)').run(id, drillIds[di - 1], i, min, n || ''));
   };
-  plan(0, '17:00', '18:00', 1, 2, 1, 'Red Ball – coordination', '', [[3, 8], [6, 10]]);
+  plan(0, '17:00', '18:00', 1, 2, 1, 'Junior Development – coordination', '', [[3, 8], [6, 10]]);
   plan(0, '17:00', '18:30', 2, 3, 2, 'Forehand + serve', 'Bring water and a hat. Focus: depth.', [[3, 8], [1, 15, '20 in a row to move on'], [2, 15, 'T target only']]);
   plan(0, '18:00', '19:00', 1, 4, 2, 'Net play & volleys', '', [[3, 5], [4, 15, 'Switch every 2 min']]);
   plan(0, '18:30', '20:30', 3, 1, 3, 'Serve patterns', 'Tournament on Saturday: work on first serve.', [[2, 15], [5, 25, 'First to 10 points']]);

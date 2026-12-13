@@ -1,7 +1,7 @@
 # Render.com blueprint: New → Blueprint → pick this repository.
 services:
   - type: web
-    name: wicha-tennis-members
+    name: wicha-tennis-academy-members
     runtime: node
     plan: starter            # the free plan does not support persistent disks
     buildCommand: npm ci --omit=dev
