@@ -1,0 +1,83 @@
+// Router y arranque de la app (SPA con rutas tipo #/drills).
+import { app, esc, api, go, state, isStaff, isCoach, runCleanup, bindVideos } from './core.js';
+import { viewDay, viewWeek, viewUpcoming } from './views/agenda.js';
+import { viewPlan, viewPlanForm, viewPractice } from './views/plans.js';
+import { viewDrills, viewDrill, viewDrillForm, viewImport } from './views/drills.js';
+import { viewClub, viewUsers, viewCategories } from './views/admin.js';
+import { viewLogin, viewProfile } from './views/account.js';
+
+// [patrón, vista, ¿pública?]
+const routes = [
+  [/^#\/login$/, viewLogin, true],
+  [/^#\/?$/, (q) => (isStaff() ? viewDay(q) : viewUpcoming())],
+  [/^#\/semana$/, viewWeek],
+  [/^#\/plan\/new$/, (q) => viewPlanForm(null, q)],
+  [/^#\/plan\/(\d+)\/edit$/, (q, id) => viewPlanForm(Number(id), q)],
+  [/^#\/plan\/(\d+)\/practica$/, (q, id) => viewPractice(Number(id))],
+  [/^#\/plan\/(\d+)$/, (q, id) => viewPlan(Number(id))],
+  [/^#\/drills$/, viewDrills],
+  [/^#\/drills\/importar$/, viewImport],
+  [/^#\/drill\/new$/, () => viewDrillForm(null)],
+  [/^#\/drill\/(\d+)\/edit$/, (q, id) => viewDrillForm(Number(id))],
+  [/^#\/drill\/(\d+)$/, (q, id) => viewDrill(Number(id))],
+  [/^#\/club$/, viewClub],
+  [/^#\/usuarios$/, viewUsers],
+  [/^#\/categorias$/, viewCategories],
+  [/^#\/perfil$/, viewProfile],
+];
+
+// Menú: arriba en compu, barra inferior en el celular
+function navLinks() {
+  if (!isStaff()) return [['#/', '📅', 'Prácticas'], ['#/drills', '🎾', 'Drills'], ['#/perfil', '👤', 'Perfil']];
+  const l = [['#/', '📅', 'Hoy'], ['#/semana', '🗓️', 'Semana'], ['#/drills', '🎾', 'Drills']];
+  if (isCoach()) l.push(['#/club', '⚙️', 'Club']);
+  l.push(['#/perfil', '👤', 'Perfil']);
+  return l;
+}
+function section(path) {
+  if (/^#\/(drill|drills)/.test(path)) return '#/drills';
+  if (/^#\/(club|usuarios|categorias)/.test(path)) return '#/club';
+  if (path === '#/semana') return '#/semana';
+  if (path === '#/perfil') return '#/perfil';
+  return '#/';
+}
+function renderNav(path) {
+  const show = !!state.me && path !== '#/login';
+  document.getElementById('topbar').classList.toggle('hidden', !show);
+  document.body.classList.toggle('has-nav', show);
+  if (!show) return;
+  document.getElementById('brand-name').textContent = state.settings?.app_name || '';
+  const cur = section(path);
+  document.getElementById('nav').innerHTML = navLinks().map(([h, i, t]) =>
+    `<a href="${h}" class="${cur === h ? 'active' : ''}"><span class="ni">${i}</span><span>${esc(t)}</span></a>`).join('');
+}
+
+async function route() {
+  runCleanup();
+  const [path, qs] = (location.hash || '#/').split('?');
+  const q = Object.fromEntries(new URLSearchParams(qs || ''));
+  const found = routes.map(([re, fn, pub]) => [path.match(re), fn, pub]).find(([m]) => m);
+  if (!found) return go('#/');
+  const [m, fn, pub] = found;
+  try {
+    if (!pub) {
+      if (!state.me) {
+        try { state.me = (await api('GET', '/api/me')).user; } catch { return go('#/login'); }
+      }
+      if (!state.settings) {
+        state.settings = await api('GET', '/api/settings');
+        document.title = state.settings.app_name;
+      }
+      state.categories = await api('GET', '/api/categories');
+    }
+    renderNav(path);
+    window.scrollTo(0, 0);
+    await fn(q, ...m.slice(1));
+  } catch (e) {
+    app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><a href="#/">Volver al inicio</a></div>`;
+  }
+}
+
+window.addEventListener('hashchange', route);
+bindVideos();
+route();

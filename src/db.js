@@ -1,0 +1,182 @@
+// Base de datos SQLite (node:sqlite, incluido en Node >= 22.13: sin dependencias nativas).
+// El esquema se maneja con MIGRACIONES numeradas: para cambiar la base, agregá una
+// función nueva al final de `migrations` (nunca edites una que ya corrió en producción).
+const { DatabaseSync } = require('node:sqlite');
+const crypto = require('node:crypto');
+const path = require('node:path');
+const fs = require('node:fs');
+
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', 'data');
+const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'app.db');
+const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(DATA_DIR, 'uploads');
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const db = new DatabaseSync(DB_PATH);
+db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
+
+const migrations = [
+  // v1: esquema inicial
+  () => db.exec(`
+    CREATE TABLE users (
+      id            INTEGER PRIMARY KEY,
+      username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      name          TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      role          TEXT NOT NULL CHECK (role IN ('coach','subcoach','student')),
+      active        INTEGER NOT NULL DEFAULT 1,
+      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE sessions (
+      token      TEXT PRIMARY KEY,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+
+    CREATE TABLE categories (
+      id          INTEGER PRIMARY KEY,
+      name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      description TEXT NOT NULL DEFAULT ''
+    );
+    CREATE TABLE user_categories (
+      user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+      PRIMARY KEY (user_id, category_id)
+    );
+
+    CREATE TABLE courts (
+      id       INTEGER PRIMARY KEY,
+      name     TEXT NOT NULL,
+      position INTEGER NOT NULL DEFAULT 0,
+      active   INTEGER NOT NULL DEFAULT 1
+    );
+
+    CREATE TABLE drills (
+      id           INTEGER PRIMARY KEY,
+      title        TEXT NOT NULL,
+      objective    TEXT NOT NULL DEFAULT '',
+      level        TEXT NOT NULL DEFAULT 'todos',
+      duration_min INTEGER,            -- duración sugerida total
+      sets         INTEGER,            -- series
+      reps         TEXT NOT NULL DEFAULT '',   -- repeticiones por serie (texto: "10", "20 golpes", "45 s")
+      rest_sec     INTEGER,            -- descanso entre series, en segundos
+      players      TEXT NOT NULL DEFAULT '',
+      materials    TEXT NOT NULL DEFAULT '',
+      setup        TEXT NOT NULL DEFAULT '',   -- organización / ubicación en la cancha
+      steps        TEXT NOT NULL DEFAULT '',   -- un paso por línea
+      keys         TEXT NOT NULL DEFAULT '',   -- claves técnicas, una por línea
+      variations   TEXT NOT NULL DEFAULT '',   -- progresiones / variantes, una por línea
+      errors       TEXT NOT NULL DEFAULT '',   -- errores comunes, uno por línea
+      videos       TEXT NOT NULL DEFAULT '',   -- links de video, uno por línea
+      created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE drill_categories (
+      drill_id    INTEGER NOT NULL REFERENCES drills(id) ON DELETE CASCADE,
+      category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+      PRIMARY KEY (drill_id, category_id)
+    );
+    CREATE TABLE drill_images (
+      id       INTEGER PRIMARY KEY,
+      drill_id INTEGER NOT NULL REFERENCES drills(id) ON DELETE CASCADE,
+      filename TEXT NOT NULL,
+      caption  TEXT NOT NULL DEFAULT '',
+      position INTEGER NOT NULL DEFAULT 0
+    );
+
+    -- Un "plan" es una clase/práctica: día, horario, cancha, coach, categoría y lista de drills.
+    CREATE TABLE plans (
+      id          INTEGER PRIMARY KEY,
+      date        TEXT NOT NULL,             -- YYYY-MM-DD
+      start_time  TEXT,                      -- HH:MM (opcional)
+      end_time    TEXT,                      -- HH:MM (opcional)
+      court_id    INTEGER REFERENCES courts(id) ON DELETE SET NULL,
+      coach_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+      title       TEXT NOT NULL DEFAULT '',
+      notes       TEXT NOT NULL DEFAULT '',
+      created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX plans_date ON plans(date);
+    CREATE TABLE plan_drills (
+      id       INTEGER PRIMARY KEY,
+      plan_id  INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+      drill_id INTEGER NOT NULL REFERENCES drills(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL,
+      minutes  INTEGER,           -- si está vacío, se usa duration_min del drill
+      sets     INTEGER,           -- idem sets del drill
+      reps     TEXT NOT NULL DEFAULT '',
+      notes    TEXT NOT NULL DEFAULT ''
+    );
+  `),
+];
+
+function migrate() {
+  const current = db.prepare('PRAGMA user_version').get().user_version;
+  for (let v = current; v < migrations.length; v++) {
+    tx(() => {
+      migrations[v]();
+      db.exec(`PRAGMA user_version = ${v + 1}`);
+    });
+  }
+}
+
+// ---------- Contraseñas (scrypt) ----------
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(password, salt, 64);
+  return `scrypt$${salt.toString('hex')}$${hash.toString('hex')}`;
+}
+function verifyPassword(password, stored) {
+  const [algo, saltHex, hashHex] = String(stored).split('$');
+  if (algo !== 'scrypt' || !saltHex || !hashHex) return false;
+  const expected = Buffer.from(hashHex, 'hex');
+  const actual = crypto.scryptSync(String(password), Buffer.from(saltHex, 'hex'), expected.length);
+  return crypto.timingSafeEqual(expected, actual);
+}
+
+function tx(fn) {
+  if (db.isTransaction) return fn();
+  db.exec('BEGIN');
+  try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
+}
+
+// ---------- Configuración del club ----------
+const DEFAULT_SETTINGS = {
+  app_name: process.env.APP_NAME || 'Wicha Tennis',
+  club_name: 'Coral Oaks',
+  day_start: '17:00',
+  day_end: '24:00',
+  slot_minutes: '60',
+};
+function getSettings() {
+  const s = { ...DEFAULT_SETTINGS };
+  for (const r of db.prepare('SELECT key, value FROM settings').all()) s[r.key] = r.value;
+  s.slot_minutes = Number(s.slot_minutes) || 60;
+  return s;
+}
+function setSetting(key, value) {
+  db.prepare('INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));
+}
+
+// Primer arranque: canchas por defecto y usuario coach principal.
+function bootstrap() {
+  if (db.prepare('SELECT COUNT(*) AS n FROM courts').get().n === 0) {
+    const n = Number(process.env.COURTS) || 6;
+    const ins = db.prepare('INSERT INTO courts (name, position) VALUES (?,?)');
+    for (let i = 1; i <= n; i++) ins.run(`Cancha ${i}`, i);
+  }
+  if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0) return null;
+  const username = process.env.ADMIN_USER || 'coach';
+  const password = process.env.ADMIN_PASSWORD || crypto.randomBytes(6).toString('base64url');
+  db.prepare('INSERT INTO users (username, name, password_hash, role) VALUES (?,?,?,?)')
+    .run(username, process.env.ADMIN_NAME || 'Head Coach', hashPassword(password), 'coach');
+  return { username, password };
+}
+
+migrate();
+
+module.exports = { db, tx, hashPassword, verifyPassword, getSettings, setSetting, bootstrap, UPLOAD_DIR, DB_PATH };

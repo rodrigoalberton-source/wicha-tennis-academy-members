@@ -1,13 +1,17 @@
 {
   "name": "tenis-drills",
-  "version": "0.1.0",
-  "description": "Área de miembros para coach de tenis: drills, planes de práctica por día y categoría.",
+  "version": "0.2.0",
+  "description": "Área de miembros para coaches de tenis: drills con fotos/videos, clases por cancha y horario, modo práctica en el celular.",
   "main": "server.js",
   "type": "commonjs",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "start": "node server.js",
-    "seed": "node seed.js"
+    "dev": "node --watch server.js",
+    "seed": "node seed.js",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "express": "^4.21.2"

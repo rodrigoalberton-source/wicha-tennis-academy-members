@@ -1,0 +1,92 @@
+// Sesiones, login y control de permisos.
+const crypto = require('node:crypto');
+const express = require('express');
+const { db, hashPassword, verifyPassword } = require('./db');
+const { HttpError, wrap, str, STAFF } = require('./util');
+
+const COOKIE = 'td_session';
+const SESSION_DAYS = 60;
+const SECURE_COOKIE = process.env.COOKIE_SECURE === '1' || process.env.NODE_ENV === 'production';
+
+function parseCookies(header = '') {
+  return Object.fromEntries(header.split(';').map((c) => c.trim().split('=')).filter(([k]) => k)
+    .map(([k, ...v]) => [k, decodeURIComponent(v.join('='))]));
+}
+
+function userCategoryIds(userId) {
+  return db.prepare('SELECT category_id FROM user_categories WHERE user_id = ?').all(userId).map((r) => r.category_id);
+}
+
+// Lee la sesión desde la cookie (web) o "Authorization: Bearer <token>" (futura app nativa).
+function loadUser(req, res, next) {
+  const auth = req.get('authorization') || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : parseCookies(req.headers.cookie)[COOKIE];
+  req.user = null;
+  if (token) {
+    const row = db.prepare(`SELECT u.id, u.username, u.name, u.role, u.active, s.expires_at
+      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token = ?`).get(token);
+    if (row && row.expires_at > Date.now() && row.active) {
+      req.user = { id: row.id, username: row.username, name: row.name, role: row.role };
+      req.token = token;
+    }
+  }
+  next();
+}
+
+// CSRF: toda escritura a /api debe ser JSON (un formulario de otro sitio no puede mandarlo con cookies).
+function requireJsonWrites(req, res, next) {
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.is('application/json')) {
+    return res.status(415).json({ error: 'Se esperaba JSON' });
+  }
+  next();
+}
+
+const requireAuth = (req, res, next) => (req.user ? next() : next(new HttpError(401, 'Iniciá sesión')));
+const requireRole = (...roles) => (req, res, next) => {
+  if (!req.user) return next(new HttpError(401, 'Iniciá sesión'));
+  if (!roles.includes(req.user.role)) return next(new HttpError(403, 'No tenés permiso para esto'));
+  next();
+};
+const requireStaff = requireRole(...STAFF);
+
+const router = express.Router();
+const loginAttempts = new Map(); // ip -> { count, until }
+
+router.post('/login', wrap((req, res) => {
+  const a = loginAttempts.get(req.ip);
+  if (a && a.count >= 8 && a.until > Date.now()) throw new HttpError(429, 'Demasiados intentos. Probá en unos minutos.');
+  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(str(req.body.username, 100));
+  if (!user || !user.active || !verifyPassword(String(req.body.password || ''), user.password_hash)) {
+    const cur = a && a.until > Date.now() ? a : { count: 0 };
+    loginAttempts.set(req.ip, { count: cur.count + 1, until: Date.now() + 10 * 60e3 });
+    throw new HttpError(401, 'Usuario o contraseña incorrectos');
+  }
+  loginAttempts.delete(req.ip);
+  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+  const token = crypto.randomBytes(32).toString('base64url');
+  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)').run(token, user.id, Date.now() + SESSION_DAYS * 864e5);
+  res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: SECURE_COOKIE, maxAge: SESSION_DAYS * 864e5, path: '/' });
+  const body = { user: { id: user.id, username: user.username, name: user.name, role: user.role, categories: userCategoryIds(user.id) } };
+  if (req.body.wantToken) body.token = token; // para la app nativa
+  return body;
+}));
+
+router.post('/logout', wrap((req, res) => {
+  if (req.token) db.prepare('DELETE FROM sessions WHERE token = ?').run(req.token);
+  res.clearCookie(COOKIE, { path: '/' });
+  return { ok: true };
+}));
+
+router.get('/me', requireAuth, wrap((req) => ({ user: { ...req.user, categories: userCategoryIds(req.user.id) } })));
+
+router.post('/me/password', requireAuth, wrap((req) => {
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
+  if (!verifyPassword(String(req.body.current || ''), row.password_hash)) throw new HttpError(400, 'La contraseña actual no es correcta');
+  const nueva = String(req.body.next || '');
+  if (nueva.length < 6) throw new HttpError(400, 'La nueva contraseña debe tener al menos 6 caracteres');
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(nueva), req.user.id);
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(req.user.id, req.token);
+  return { ok: true };
+}));
+
+module.exports = { router, loadUser, requireJsonWrites, requireAuth, requireRole, requireStaff, userCategoryIds };
