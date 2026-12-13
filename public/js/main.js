@@ -1,5 +1,5 @@
 // Router and app startup (single-page app with hash routes like #/drills).
-import { app, esc, api, go, state, isStaff, isCoach, isMember, memberStatus, runCleanup, bindVideos } from './core.js';
+import { app, esc, api, go, state, isStaff, isCoach, isMember, memberStatus, runCleanup, bindVideos, toast } from './core.js';
 import { viewMemberships } from './views/members.js';
 import { viewFeedback } from './views/feedback.js';
 import { viewDay, viewWeek, viewUpcoming } from './views/agenda.js';
@@ -123,5 +123,7 @@ function memberBanner(path) {
 }
 
 window.addEventListener('hashchange', route);
+// Never fail silently: a button whose request fails shows the reason instead of doing nothing.
+window.addEventListener('unhandledrejection', (e) => toast(e.reason?.message || 'Something went wrong. Try again.', true));
 bindVideos();
 route();

@@ -61,6 +61,8 @@ export function go(hash) {
 }
 
 export async function api(method, url, body) {
+  // Every write must be JSON (server-side CSRF check), even a DELETE with nothing to send.
+  if (body === undefined && method !== 'GET') body = {};
   const res = await fetch(url, {
     method,
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : {},
