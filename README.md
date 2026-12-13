@@ -28,7 +28,7 @@ npm start         # open http://localhost:3000
 ```
 On first start the `coach` account is created and its password is printed in the console
 (or set it: `ADMIN_PASSWORD=somethingSafe npm start`). `npm run seed` also creates demo
-coaches (`ana`, `bruno`, `carla`, `diego`, `elena`), players `player` and `sofia`, and members `member` (expires soon) and `lapsed` (expired), all with password `demo123`.
+coaches (`ana`, `bruno`, `carla`, `diego`, `elena`), members `player`, `sofia`, `member` (expires soon) and `lapsed` (expired), all with password `demo123`.
 
 **Head coach first steps:** Club → check hours and courts → Groups → Users (create the 6 coaches and the players) → Drills (add or import) → Today → **+** to create classes.
 
@@ -41,7 +41,7 @@ It needs a Node host with a **persistent disk** (that's where the database and p
 3. Set `ADMIN_PASSWORD` when Render asks for it.
 4. Open the URL Render gives you and sign in as `coach`.
 5. **Demo data:** `SEED_DEMO=1` (the default in `render.yaml`) loads sample groups, drills, classes and demo users
-   (`ana`, `bruno`, `carla`, `diego`, `elena`, `player`, password `demo123`) on first boot. **Before real use**, set
+   (coaches `ana`…`elena` and members `player`, `sofia`, `member`, `lapsed`, password `demo123`) on first boot. **Before real use**, set
    `SEED_DEMO` to `0` in Render → Environment and delete the demo users/classes/drills from the app (or wipe the disk).
 
 ### Option B — Railway / Fly.io / a VPS

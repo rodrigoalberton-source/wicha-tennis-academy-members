@@ -10,9 +10,9 @@ export function viewClub() {
   app.innerHTML = `
     <h1>Club</h1>
     <div class="menu-grid">
-      <a class="card card-link" href="#/users"><strong>👥 People</strong><span class="muted small">Coaches & players: contacts, logins, passwords</span></a>
+      <a class="card card-link" href="#/users"><strong>👥 People</strong><span class="muted small">Coaches & members: contacts, logins, passwords</span></a>
       <a class="card card-link" href="#/memberships"><strong>💳 Memberships</strong><span class="muted small">Outside members: plans, expiry, renewals</span></a>
-      <a class="card card-link" href="#/groups"><strong>🏷️ Groups</strong><span class="muted small">Player groups</span></a>
+      <a class="card card-link" href="#/groups"><strong>🏷️ Groups</strong><span class="muted small">Academy groups for classes</span></a>
       <a class="card card-link" href="#/drills/import"><strong>📄 Import drills</strong><span class="muted small">From Excel / Sheets</span></a>
       <a class="card card-link" href="/api/export" download><strong>💾 Backup</strong><span class="muted small">Download everything (JSON)</span></a>
     </div>
@@ -64,7 +64,7 @@ export function viewGroups() {
   app.innerHTML = `
     <a href="#/club" class="back">‹ Club</a>
     <h1>Groups</h1>
-    <p class="muted">Player groups (e.g. Red Ball, Juniors, Adults, High Performance). Each class is for one group, and players only see their own groups.</p>
+    <p class="muted">Academy groups (e.g. Red Ball, Juniors, Adults, High Performance). Each academy class is for one group. Academy players don’t have accounts, so groups are just labels for the schedule.</p>
     <form id="cf" class="card fields">
       <div><input name="name" placeholder="New group" required></div>
       <div><input name="description" placeholder="Description (optional)"></div>
@@ -74,7 +74,7 @@ export function viewGroups() {
       <form class="card fields" data-id="${c.id}">
         <div><input name="name" value="${esc(c.name)}" required></div>
         <div><input name="description" value="${esc(c.description)}" placeholder="Description"></div>
-        <div class="row"><span class="muted small">${plural(c.students, 'player')}</span>
+        <div class="row">
           <button type="submit" class="secondary">Save</button>
           <button type="button" class="danger" data-del="${c.id}">Delete</button></div>
       </form>`).join('') || '<p class="muted">No groups yet.</p>'}</div>`;

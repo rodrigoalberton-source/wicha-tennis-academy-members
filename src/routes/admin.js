@@ -2,7 +2,7 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { db, tx, hashPassword, getSettings, setSetting } = require('../db');
-const { HttpError, wrap, str, ids, intOrNull, isDate, isTime, ROLES, TYPES, PLAYER_TYPES, pickList, todayISO } = require('../util');
+const { HttpError, wrap, str, ids, intOrNull, isDate, isTime, ROLES, TYPES, pickList, todayISO } = require('../util');
 const { memberAccess } = require('../access');
 const { requireAuth, requireRole, userCategoryIds } = require('../auth');
 
@@ -84,22 +84,21 @@ function readUser(id) {
   const u = db.prepare(`SELECT ${USER_COLS} FROM users u LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id WHERE u.id = ?`).get(id);
   if (u) {
     u.categories = userCategoryIds(id);
-    if (u.role === 'student' && u.player_type === 'member') u.membership = memberAccess(id);
+    if (u.role === 'student') u.membership = memberAccess(id);
   }
   return u;
 }
-// Player type + membership fields (players only). Returns the columns to store.
+// Membership fields (members only). Returns the columns to store.
 function memberFields(body, current = {}) {
   const role = body.role || current.role;
   if (role !== 'student') return { player_type: 'academy', membership_plan_id: null, membership_start: null, membership_end: null };
   const pick = (k) => (body[k] === undefined ? current[k] ?? null : body[k] || null);
   const v = {
-    player_type: PLAYER_TYPES.includes(body.player_type) ? body.player_type : (current.player_type || 'academy'),
+    player_type: 'member', // academy players don't have accounts
     membership_plan_id: pick('membership_plan_id') ? Number(pick('membership_plan_id')) : null,
     membership_start: pick('membership_start'),
     membership_end: pick('membership_end'),
   };
-  if (v.player_type !== 'member') return { ...v, membership_plan_id: null, membership_start: null, membership_end: null };
   if (v.membership_plan_id && !db.prepare('SELECT 1 FROM membership_plans WHERE id = ?').get(v.membership_plan_id)) throw new HttpError(400, 'Invalid membership plan');
   for (const k of ['membership_start', 'membership_end']) if (v[k] && !isDate(v[k])) throw new HttpError(400, 'Please pick valid membership dates');
   if (v.membership_start && v.membership_end && v.membership_end < v.membership_start) throw new HttpError(400, 'The membership must end after it starts');
@@ -141,7 +140,7 @@ function planValues(b) {
 }
 const PLAN_COLS = ['name', 'includes', 'price', 'months', 'description', 'active'];
 router.get('/membership-plans', requireRole('coach', 'subcoach'), wrap(() => db.prepare(`SELECT mp.*,
-    (SELECT COUNT(*) FROM users u WHERE u.membership_plan_id = mp.id AND u.player_type = 'member') AS members
+    (SELECT COUNT(*) FROM users u WHERE u.membership_plan_id = mp.id AND u.role = 'student') AS members
   FROM membership_plans mp ORDER BY mp.active DESC, mp.name`).all()));
 router.post('/membership-plans', coachOnly, wrap((req) => {
   const v = planValues(req.body);
@@ -167,7 +166,7 @@ router.delete('/membership-plans/:id', coachOnly, wrap((req) => {
 router.post('/users/:id/renew', coachOnly, wrap((req) => {
   const id = Number(req.params.id);
   const u = db.prepare(`SELECT u.*, mp.months AS plan_months FROM users u LEFT JOIN membership_plans mp ON mp.id = u.membership_plan_id
-    WHERE u.id = ? AND u.role = 'student' AND u.player_type = 'member'`).get(id);
+    WHERE u.id = ? AND u.role = 'student'`).get(id);
   if (!u) throw new HttpError(404, 'Member not found');
   const months = intOrNull(req.body.months, 120) || u.plan_months || 1;
   const t = todayISO();
@@ -199,7 +198,7 @@ router.post('/users', coachOnly, wrap((req) => {
         player_type, membership_plan_id, membership_start, membership_end)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(username, name, hashPassword(password), role, phone, email, str(req.body.notes, 2000),
       req.body.mustChange === false ? 0 : 1, m.player_type, m.membership_plan_id, m.membership_start, m.membership_end).lastInsertRowid);
-    saveUserCategories(id, req.body.categories);
+    if (role !== 'student') saveUserCategories(id, req.body.categories); // members aren't in groups
     return readUser(id);
   });
 }));
@@ -231,7 +230,8 @@ router.put('/users/:id', coachOnly, wrap((req) => {
       if (id !== req.user.id) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
     }
     if (!active) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
-    if (req.body.categories) saveUserCategories(id, req.body.categories);
+    if (role === 'student') saveUserCategories(id, []);
+    else if (req.body.categories) saveUserCategories(id, req.body.categories);
     return readUser(id);
   });
 }));

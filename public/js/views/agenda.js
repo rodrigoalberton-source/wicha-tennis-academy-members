@@ -156,17 +156,15 @@ export async function viewWeek(q) {
   $('#grp')?.addEventListener('change', (e) => go(link(start, { group: e.target.value })));
 }
 
-// ---------- Players: upcoming sessions ----------
+// ---------- Members: upcoming sessions ----------
 export async function viewUpcoming() {
   const from = today();
   const plans = await api('GET', `/api/plans?from=${from}&to=${iso(addDays(new Date(), 21))}`);
-  const myGroups = state.categories.filter((c) => state.me.categories.includes(c.id));
   const byDay = {};
   for (const p of plans) (byDay[p.date] ||= []).push(p);
   app.innerHTML = `
     <h1>My sessions</h1>
-    ${isMember() ? `<p class="muted small">Your private lessons and fitness sessions${myGroups.length ? ` · ${myGroups.map((c) => `<span class="tag">${esc(c.name)}</span>`).join('')}` : ''}</p>`
-      : `<p class="muted small">Your groups: ${myGroups.length ? myGroups.map((c) => `<span class="tag">${esc(c.name)}</span>`).join('') : 'none yet (ask your coach)'}</p>`}
+    <p class="muted small">Your private lessons and fitness sessions</p>
     ${Object.keys(byDay).length ? Object.entries(byDay).map(([d, list]) => `
       <section class="day ${d === from ? 'today' : ''}">
         <div class="day-head">${d === from ? 'Today · ' : ''}${esc(d === from ? fmtDay(d) : fmtDayShort(d))}</div>

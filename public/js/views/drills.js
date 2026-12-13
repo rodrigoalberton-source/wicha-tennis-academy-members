@@ -111,7 +111,7 @@ export async function viewDrillForm(id, q = {}) {
         <div class="full"><label>Objective</label><input name="objective" value="${val('objective')}" placeholder="e.g. Consistency and depth on the crosscourt forehand"></div>
         <div><label>Level</label><select name="level">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${d.level === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
         <div class="full"><label>Training type <span class="muted small">(where you use it, pick one or more)</span></label>${valueChecks('types', TYPES, d.types)}</div>
-        <div class="full"><label>Groups</label>${catChecks('cat', d.categories)}<p class="muted small">Players see the drills for their groups in the library.</p></div>
+        <div class="full"><label>Groups</label>${catChecks('cat', d.categories)}<p class="muted small">For academy classes. Members see fitness drills and the drills in their own classes.</p></div>
       </fieldset>
       <fieldset class="card fields" id="fitfs"><legend>Fitness details</legend>
         <div class="full"><label>Focus</label>${valueChecks('focus', FOCUS, d.focus)}</div>

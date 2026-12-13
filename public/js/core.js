@@ -7,7 +7,8 @@ export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&a
 export const lines = (t) => String(t || '').split('\n').map((s) => s.trim()).filter(Boolean);
 
 export const LEVELS = { all: 'All levels', beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced', competition: 'Competition' };
-export const ROLES = { coach: 'Head coach', subcoach: 'Coach', student: 'Player' };
+// Three kinds of account. 'student' in the code = Member in the app (outside the academy; academy players have no account).
+export const ROLES = { coach: 'Head coach', subcoach: 'Coach', student: 'Member' };
 // Training types (classes and drills). Keep in sync with TYPES / FOCUS / PLACES in src/util.js.
 export const TYPES = {
   academy: { label: 'Academy', icon: '🎾', hint: 'Group classes' },
@@ -34,7 +35,7 @@ export const state = { me: null, categories: [], settings: null };
 export const isStaff = () => !!state.me && ['coach', 'subcoach'].includes(state.me.role);
 export const isCoach = () => !!state.me && state.me.role === 'coach';
 // Members: players from outside the academy with a paid membership (private lessons + fitness only).
-export const isMember = (u = state.me) => !!u && u.role === 'student' && u.player_type === 'member';
+export const isMember = (u = state.me) => !!u && u.role === 'student';
 export const daysUntil = (s) => Math.round((parseISO(s) - parseISO(today())) / 86400000);
 // Membership status for a user (or the `membership` object from the API): { key, label, cls }.
 export function memberStatus(u) {

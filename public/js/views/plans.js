@@ -89,7 +89,7 @@ export async function viewPlanForm(id, q) {
         <div><label>Coach</label><select name="coach_id">${options(coaches, plan.coach_id, 'Unassigned')}</select></div>
         <div class="full" id="locwrap"><label>Location <span class="muted small">(if not on a court)</span></label><input name="location" value="${esc(plan.location || '')}" placeholder="e.g. Gym · Track · Club house"></div>
         <div class="full" id="grpwrap"><label id="grplabel">Group</label><select name="category_id">${catOptions(plan.category_id, 'Choose…')}</select></div>
-        <div class="full" id="plwrap"><label id="pllabel">Players</label>
+        <div class="full" id="plwrap"><label id="pllabel">Members</label>
           <div id="plsel" class="chips"></div>
           <input id="plq" type="search" placeholder="Search players to add…" autocomplete="off">
           <div id="plres" class="picker small-picker"></div></div>
@@ -173,7 +173,7 @@ export async function viewPlanForm(id, q) {
     for (const b of form.querySelectorAll('#tseg button')) b.classList.toggle('on', b.dataset.type === type);
     $('#grpwrap').classList.toggle('hidden', type === 'private');
     $('#grplabel').textContent = type === 'academy' ? 'Group' : 'Group (optional)';
-    $('#pllabel').textContent = type === 'private' ? 'Players' : 'Players (optional, besides the group)';
+    $('#pllabel').textContent = type === 'private' ? 'Members' : 'Members (optional, besides the group)';
     $('#plwrap').classList.toggle('hidden', type === 'academy');
     $('#locwrap').classList.toggle('hidden', type !== 'fitness' && !form.location.value);
   }
@@ -184,11 +184,11 @@ export async function viewPlanForm(id, q) {
   // Players picker
   function renderPlayers() {
     $('#plsel').innerHTML = players.map((pid) => `<span class="chip on">${esc(studentById[pid]?.name || '?')} <button type="button" class="x" data-rm="${pid}" aria-label="Remove">✕</button></span>`).join('')
-      || '<span class="muted small">No players added.</span>';
+      || '<span class="muted small">No members added.</span>';
     const t = $('#plq').value.trim().toLowerCase();
     const list = students.filter((x) => !players.includes(x.id) && (!t || x.name.toLowerCase().includes(t) || x.username.includes(t))).slice(0, t ? 20 : 6);
-    $('#plres').innerHTML = list.map((x) => `<button type="button" data-addp="${x.id}"><span>+ ${esc(x.name)}${x.player_type === 'member' ? ' <span class="tag member">Member</span>' : ''}</span><span class="muted small">${esc(x.username)}</span></button>`).join('')
-      || `<p class="muted small center">${students.length ? 'No matches.' : 'No players yet. The head coach adds them in Club → People.'}</p>`;
+    $('#plres').innerHTML = list.map((x) => `<button type="button" data-addp="${x.id}"><span>+ ${esc(x.name)}</span><span class="muted small">${esc(x.username)}</span></button>`).join('')
+      || `<p class="muted small center">${students.length ? 'No matches.' : 'No members yet. The head coach adds them in Club → Memberships.'}</p>`;
   }
   $('#plwrap').addEventListener('click', (e) => {
     const add = e.target.closest('[data-addp]'); const rm = e.target.closest('[data-rm]');

@@ -82,7 +82,7 @@ router.post('/logout', wrap((req, res) => {
 router.get('/me', requireAuth, wrap((req) => {
   const c = db.prepare('SELECT phone, email, player_type FROM users WHERE id = ?').get(req.user.id);
   const user = { ...req.user, ...c, categories: userCategoryIds(req.user.id) };
-  if (req.user.role === 'student' && c.player_type === 'member') user.membership = require('./access').memberAccess(req.user.id);
+  if (req.user.role === 'student') user.membership = require('./access').memberAccess(req.user.id);
   return { user };
 }));
 

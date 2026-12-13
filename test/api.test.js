@@ -56,11 +56,14 @@ test('login and users', async () => {
   ids.sub = (await coach.post('/api/users', { username: 'ana', name: 'Ana', role: 'subcoach', password: 'secreta1' })).body.id;
   ids.sub2 = (await coach.post('/api/users', { username: 'bruno', name: 'Bruno', role: 'subcoach', password: 'secreta1' })).body.id;
   ids.student = (await coach.post('/api/users', { username: 'alu', name: 'Alu', role: 'student', password: 'secreta1', categories: [ids.juv] })).body.id;
+  // accounts for players are always members (academy players don't have accounts) and aren't in groups
   assert.equal((await coach.post('/api/users', { username: 'ana', name: 'X', role: 'student', password: 'secreta1' })).status, 409);
   assert.equal((await sub.login('ana', 'secreta1')).status, 200);
   assert.equal((await sub2.login('bruno', 'secreta1')).status, 200);
-  const r = await student.login('alu', 'secreta1');
-  assert.deepEqual(r.body.user.categories, [ids.juv]);
+  await student.login('alu', 'secreta1');
+  const me = (await student.get('/api/me')).body.user;
+  assert.equal(me.player_type, 'member');
+  assert.deepEqual(me.categories, []);
 });
 
 test('admin permissions', async () => {
@@ -123,11 +126,12 @@ test('drills: create, all fields and visibility', async () => {
   assert.equal(r.status, 200);
   ids.drillJuv = r.body.id;
   ids.drillComp = (await coach.post('/api/drills', { title: '3-shot point', categories: [ids.comp] })).body.id;
-  const d = (await student.get(`/api/drills/${ids.drillJuv}`)).body;
+  const d = (await sub.get(`/api/drills/${ids.drillJuv}`)).body;
   assert.equal(d.sets, 3);
   assert.equal(d.reps, '20 shots');
-  assert.equal((await student.get(`/api/drills/${ids.drillComp}`)).status, 404);
-  assert.deepEqual((await student.get('/api/drills')).body.map((x) => x.title), ['Crosscourt rally']);
+  // members never see academy drills
+  assert.equal((await student.get(`/api/drills/${ids.drillJuv}`)).status, 404);
+  assert.deepEqual((await student.get('/api/drills')).body, []);
   assert.equal((await student.post('/api/drills', { title: 'x' })).status, 403);
   assert.equal((await sub.del(`/api/drills/${ids.drillComp}`)).status, 403);
   assert.equal((await coach.post('/api/drills', { title: 'x', videos: 'no-es-un-link' })).status, 400);
@@ -140,7 +144,7 @@ test('photos: only valid images', async () => {
   assert.equal((await sub.post('/api/uploads', { data: `data:image/png;base64,${Buffer.from('hello').toString('base64')}` })).status, 400);
   const d = (await sub.get(`/api/drills/${ids.drillJuv}`)).body;
   assert.equal((await sub.put(`/api/drills/${ids.drillJuv}`, { ...d, images: [{ filename: up.body.filename, caption: 'Diagram' }] })).status, 200);
-  assert.equal((await student.get(`/api/drills/${ids.drillJuv}`)).body.images[0].caption, 'Diagram');
+  assert.equal((await sub2.get(`/api/drills/${ids.drillJuv}`)).body.images[0].caption, 'Diagram');
   const res = await fetch(`${base}/media/${up.body.filename}`);
   assert.equal(res.status, 401); // photos are not visible without a session
 });
@@ -162,12 +166,12 @@ test('classes: courts, times and overlaps', async () => {
 });
 
 test('classes: who can see and who can edit', async () => {
-  const p = (await student.get(`/api/plans/${ids.planA}`)).body;
+  const p = (await sub2.get(`/api/plans/${ids.planA}`)).body;
   assert.equal(p.court_name, 'Court 1');
   assert.equal(p.drills[0].sets, 2);
-  const comp = await coach.post('/api/plans', { date: '2030-01-07', category_id: ids.comp, drills: [] });
-  assert.equal((await student.get(`/api/plans/${comp.body.id}`)).status, 404);
-  assert.ok((await student.get('/api/plans?from=2030-01-01&to=2030-01-31')).body.every((x) => x.category_id === ids.juv));
+  // members never see academy classes
+  assert.equal((await student.get(`/api/plans/${ids.planA}`)).status, 404);
+  assert.deepEqual((await student.get('/api/plans?from=2030-01-01&to=2030-01-31')).body, []);
   // another coach can't edit someone else's class
   assert.equal((await sub2.put(`/api/plans/${ids.planA}`, { date: '2030-01-08', category_id: ids.juv })).status, 403);
   assert.equal((await sub2.del(`/api/plans/${ids.planA}`)).status, 403);
@@ -199,7 +203,7 @@ test('training types: academy, private lessons, fitness', async () => {
   assert.ok((await solo.get('/api/plans?from=2030-02-01&to=2030-02-28')).body.some((x) => x.id === priv.body.id));
   assert.equal((await solo.get(`/api/drills/${drill}`)).status, 200);
   assert.equal((await student.get(`/api/plans/${priv.body.id}`)).status, 404);
-  assert.equal((await student.get(`/api/drills/${drill}`)).status, 404);
+  assert.equal((await student.get(`/api/drills/${drill}`)).status, 200); // tagged fitness: in every member's fitness library
   // conflicts name the players when there's no group
   const clash = await coach.post('/api/plans', { type: 'academy', date: '2030-02-02', start_time: '07:30', end_time: '08:30', court_id: ids.court2, category_id: ids.juv });
   assert.equal(clash.status, 409);
@@ -235,9 +239,10 @@ test('memberships: members only see private lessons and fitness while active', a
 
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
   const m = await coach.post('/api/users', { username: 'member1', name: 'Mia Member', role: 'student', password: 'secreta1', mustChange: false,
-    player_type: 'member', membership_plan_id: full.id, membership_start: '2020-01-01', membership_end: '2099-12-31', categories: [ids.juv] });
+    player_type: 'academy', membership_plan_id: full.id, membership_start: '2020-01-01', membership_end: '2099-12-31', categories: [ids.juv] });
   assert.equal(m.status, 200);
-  assert.equal(m.body.player_type, 'member');
+  assert.equal(m.body.player_type, 'member'); // 'academy' is ignored: player accounts are always members
+  assert.deepEqual(m.body.categories, []);
   assert.equal(m.body.membership_plan, 'Private + Fitness');
   assert.equal(m.body.membership.status, 'active');
   assert.equal((await coach.post('/api/users', { username: 'm2', name: 'M2', role: 'student', password: 'secreta1', player_type: 'member', membership_start: '2030-01-02', membership_end: '2030-01-01' })).status, 400);
@@ -246,23 +251,23 @@ test('memberships: members only see private lessons and fitness while active', a
   assert.equal(me.membership.active, true);
   assert.deepEqual(me.membership.types, ['private', 'fitness']);
 
-  // classes: an academy class for their group (hidden), a private lesson with them, a fitness class for their group
+  // classes: an academy class (hidden), a private lesson with them, a fitness class with them, a fitness class without them
   const aDrill = (await coach.post('/api/drills', { title: 'Academy only drill', categories: [ids.juv] })).body.id;
   const fDrill = (await coach.post('/api/drills', { title: 'Plank series', types: ['fitness'] })).body.id;
   const acad = (await coach.post('/api/plans', { type: 'academy', date: '2031-03-01', start_time: '10:00', end_time: '11:00', category_id: ids.juv, drills: [{ drill_id: aDrill }] })).body;
   const priv = (await coach.post('/api/plans', { type: 'private', date: '2031-03-01', start_time: '12:00', end_time: '13:00', players: [m.body.id] })).body;
-  const fit = (await coach.post('/api/plans', { type: 'fitness', date: '2031-03-01', start_time: '14:00', end_time: '15:00', location: 'Gym', category_id: ids.juv })).body;
+  const fit = (await coach.post('/api/plans', { type: 'fitness', date: '2031-03-01', start_time: '14:00', end_time: '15:00', location: 'Gym', players: [m.body.id] })).body;
+  const fitOther = (await coach.post('/api/plans', { type: 'fitness', date: '2031-03-01', start_time: '16:00', end_time: '17:00', location: 'Gym', category_id: ids.juv })).body;
+  assert.ok(fitOther.id);
   const seen = (await mem.get('/api/plans?from=2031-03-01&to=2031-03-01')).body.map((x) => x.id).sort();
   assert.deepEqual(seen, [priv.id, fit.id].sort());
   assert.equal((await mem.get(`/api/plans/${acad.id}`)).status, 404);
   assert.equal((await mem.get(`/api/drills/${aDrill}`)).status, 404);
   assert.equal((await mem.get(`/api/drills/${fDrill}`)).status, 200); // fitness library
   assert.ok(!(await mem.get('/api/drills')).body.some((d) => d.id === aDrill));
-  // an academy player in the same group still sees the academy class, not the private lesson
-  const ap = client(); await coach.post('/api/users', { username: 'acad1', name: 'Acad', role: 'student', password: 'secreta1', mustChange: false, categories: [ids.juv] });
-  await ap.login('acad1', 'secreta1');
-  assert.equal((await ap.get(`/api/plans/${acad.id}`)).status, 200);
-  assert.equal((await ap.get(`/api/plans/${priv.id}`)).status, 404);
+  // even if they're added to an academy class by hand, it stays hidden
+  await coach.put(`/api/plans/${acad.id}`, { ...acad, players: [m.body.id] });
+  assert.equal((await mem.get(`/api/plans/${acad.id}`)).status, 404);
 
   // a fitness-only plan hides private lessons
   await coach.put(`/api/users/${m.body.id}`, { membership_plan_id: plan.body.id });
@@ -284,10 +289,11 @@ test('memberships: members only see private lessons and fitness while active', a
   assert.equal((await mem.get(`/api/plans/${priv.id}`)).status, 200);
   assert.equal((await sub.post(`/api/users/${m.body.id}/renew`, {})).status, 403);
 
-  // switching to academy clears the membership
-  const back = await coach.put(`/api/users/${m.body.id}`, { player_type: 'academy' });
-  assert.equal(back.body.membership_end, null);
-  assert.equal((await mem.get(`/api/plans/${acad.id}`)).status, 200);
+  // a member can't be switched to an academy player
+  const back = await coach.put(`/api/users/${m.body.id}`, { player_type: 'academy', categories: [ids.juv] });
+  assert.equal(back.body.player_type, 'member');
+  assert.deepEqual(back.body.categories, []);
+  assert.equal((await mem.get(`/api/plans/${acad.id}`)).status, 404);
   // deleting a plan keeps the members
   assert.equal((await coach.del(`/api/membership-plans/${plan.body.id}`)).status, 200);
 });

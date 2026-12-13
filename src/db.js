@@ -169,6 +169,12 @@ const migrations = [
     ALTER TABLE users ADD COLUMN membership_start TEXT;                         -- YYYY-MM-DD
     ALTER TABLE users ADD COLUMN membership_end TEXT;                           -- YYYY-MM-DD, last day included
   `),
+  // v5: academy players don't get accounts any more. Every player account (role 'student') is a member;
+  // groups only label academy classes, so players are taken out of them.
+  () => db.exec(`
+    UPDATE users SET player_type = 'member' WHERE role = 'student';
+    DELETE FROM user_categories WHERE user_id IN (SELECT id FROM users WHERE role = 'student');
+  `),
 ];
 
 function migrate() {

@@ -23,7 +23,7 @@ export async function viewMemberships(q = {}) {
 
   app.innerHTML = `
     <a href="#/club" class="back">‹ Club</a>
-    <div class="row spread"><h1>Memberships</h1><a class="btn" href="#/user/new?role=student&type=member">+ Member</a></div>
+    <div class="row spread"><h1>Memberships</h1><a class="btn" href="#/user/new?role=student">+ Member</a></div>
     <p class="muted small">For people who train <strong>outside the academy</strong>: with their own login they only see their private lessons and fitness,
       while their membership is active. When it expires they can still sign in, but see a notice to renew.</p>
     <div class="stats">${stat('active', 'Active')}${stat('soon', 'Expire ≤ 7 days')}${stat('expired', 'Expired')}</div>
