@@ -5,7 +5,8 @@ services:
     runtime: node
     plan: starter            # the free plan does not support persistent disks
     buildCommand: npm ci --omit=dev
-    startCommand: node server.js
+    # SEED_DEMO=1 loads sample data on first boot (skipped once drills exist). Set it to 0 before real use.
+    startCommand: if [ "$SEED_DEMO" = "1" ]; then node seed.js; fi; node server.js
     healthCheckPath: /api/public-settings
     envVars:
       - key: NODE_VERSION
@@ -14,6 +15,10 @@ services:
         value: production
       - key: DATA_DIR
         value: /var/data
+      - key: ADMIN_NAME
+        value: Cesar Wicha
+      - key: SEED_DEMO
+        value: "1"
       - key: ADMIN_PASSWORD
         sync: false          # Render asks for it when creating the service
     disk:

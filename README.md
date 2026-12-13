@@ -40,6 +40,9 @@ It needs a Node host with a **persistent disk** (that's where the database and p
 2. On [render.com](https://render.com): **New → Blueprint** → pick the repo. It uses `render.yaml` (creates the service and a 1 GB disk).
 3. Set `ADMIN_PASSWORD` when Render asks for it.
 4. Open the URL Render gives you and sign in as `coach`.
+5. **Demo data:** `SEED_DEMO=1` (the default in `render.yaml`) loads sample groups, drills, classes and demo users
+   (`ana`, `bruno`, `carla`, `diego`, `elena`, `player`, password `demo123`) on first boot. **Before real use**, set
+   `SEED_DEMO` to `0` in Render → Environment and delete the demo users/classes/drills from the app (or wipe the disk).
 
 ### Option B — Railway / Fly.io / a VPS
 There's a `Dockerfile`. Mount a volume at `/data` (the image already uses `DATA_DIR=/data`).
