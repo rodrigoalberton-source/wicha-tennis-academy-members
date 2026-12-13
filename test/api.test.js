@@ -179,6 +179,49 @@ test('classes: who can see and who can edit', async () => {
   assert.equal(dup.body.start_time, '17:00');
 });
 
+test('training types: academy, private lessons, fitness', async () => {
+  // academy needs a group; private needs players; fitness needs a group or players
+  assert.equal((await coach.post('/api/plans', { type: 'academy', date: '2030-02-01' })).status, 400);
+  assert.equal((await coach.post('/api/plans', { type: 'private', date: '2030-02-01' })).status, 400);
+  assert.equal((await coach.post('/api/plans', { type: 'fitness', date: '2030-02-01' })).status, 400);
+  assert.equal((await coach.post('/api/plans', { type: 'private', date: '2030-02-01', players: [ids.sub] })).status, 400); // a coach isn't a player
+  // a second player, in no group
+  const p2 = (await coach.post('/api/users', { username: 'solo', name: 'Solo Player', role: 'student', password: 'secreta1', mustChange: false })).body.id;
+  const solo = client(); await solo.login('solo', 'secreta1');
+  const drill = (await coach.post('/api/drills', { title: 'Shadow footwork', types: ['private', 'fitness', 'bogus'], focus: 'footwork,agility', places: ['court', 'home'] })).body.id;
+  const priv = await sub.post('/api/plans', { type: 'private', date: '2030-02-02', start_time: '07:00', end_time: '08:00', court_id: ids.court2, coach_id: ids.sub, players: [p2], drills: [{ drill_id: drill }] });
+  assert.equal(priv.status, 200);
+  assert.equal(priv.body.type, 'private');
+  assert.equal(priv.body.category_id, null);
+  assert.deepEqual(priv.body.players.map((x) => x.name), ['Solo Player']);
+  // the named player sees the class and its drill; other players don't
+  assert.equal((await solo.get(`/api/plans/${priv.body.id}`)).status, 200);
+  assert.ok((await solo.get('/api/plans?from=2030-02-01&to=2030-02-28')).body.some((x) => x.id === priv.body.id));
+  assert.equal((await solo.get(`/api/drills/${drill}`)).status, 200);
+  assert.equal((await student.get(`/api/plans/${priv.body.id}`)).status, 404);
+  assert.equal((await student.get(`/api/drills/${drill}`)).status, 404);
+  // conflicts name the players when there's no group
+  const clash = await coach.post('/api/plans', { type: 'academy', date: '2030-02-02', start_time: '07:30', end_time: '08:30', court_id: ids.court2, category_id: ids.juv });
+  assert.equal(clash.status, 409);
+  assert.match(clash.body.error, /Solo Player/);
+  // fitness session without a court, for a group
+  const fit = await coach.post('/api/plans', { type: 'fitness', date: '2030-02-02', start_time: '07:00', end_time: '08:00', location: 'Gym', category_id: ids.juv });
+  assert.equal(fit.status, 200);
+  assert.equal(fit.body.location, 'Gym');
+  // filters
+  assert.ok((await coach.get('/api/plans?type=private')).body.every((x) => x.type === 'private'));
+  const d = (await coach.get(`/api/drills/${drill}`)).body;
+  assert.equal(d.types, 'private,fitness');
+  assert.equal(d.focus, 'footwork,agility');
+  assert.ok((await coach.get('/api/drills?type=fitness&place=home')).body.some((x) => x.id === drill));
+  assert.ok(!(await coach.get('/api/drills?type=academy')).body.some((x) => x.id === drill));
+  assert.ok((await sub.get('/api/students')).body.some((x) => x.id === p2));
+  assert.equal((await solo.get('/api/students')).status, 403);
+  // duplicating a private lesson keeps its players
+  const dup = await sub.post(`/api/plans/${priv.body.id}/duplicate`, { date: '2030-02-09' });
+  assert.deepEqual(dup.body.players.map((x) => x.id), [p2]);
+});
+
 test('spreadsheet import', async () => {
   const r = await coach.post('/api/drills/import', { drills: [
     { title: 'New 1', level: 'advanced', sets: '3', reps: '10', categories: 'Adults, Juniors', steps: 'a\nb' },

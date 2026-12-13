@@ -21,6 +21,12 @@ const isTime = (s) => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$|^24:00
 const ROLES = ['coach', 'subcoach', 'student']; // coach = head coach, subcoach = staff coach
 const STAFF = ['coach', 'subcoach'];
 const LEVELS = ['all', 'beginner', 'intermediate', 'advanced', 'competition'];
+const TYPES = ['academy', 'private', 'fitness'];
+const FOCUS = ['speed', 'agility', 'power', 'strength', 'endurance', 'footwork', 'core', 'mobility', 'recovery', 'technique', 'tactics'];
+const PLACES = ['court', 'gym', 'outdoor', 'home'];
+// Keeps only allowed values from an array or comma list, returns "a,b".
+const pickList = (v, allowed) => [...new Set((Array.isArray(v) ? v : String(v || '').split(',')).map((x) => String(x).trim().toLowerCase()))]
+  .filter((x) => allowed.includes(x)).join(',');
 const isStaff = (u) => !!u && STAFF.includes(u.role);
 
-module.exports = { HttpError, wrap, str, intOrNull, ids, isDate, isTime, ROLES, STAFF, LEVELS, isStaff };
+module.exports = { HttpError, wrap, str, intOrNull, ids, isDate, isTime, ROLES, STAFF, LEVELS, TYPES, FOCUS, PLACES, pickList, isStaff };

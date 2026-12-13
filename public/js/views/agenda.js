@@ -1,20 +1,20 @@
 // Schedule: "Today" by court (staff), week view, and upcoming sessions (players).
 import {
   $, app, esc, api, go, state, isStaff, catOptions, iso, parseISO, addDays, weekStart, today, fmtDay, fmtDayShort, fmtShort,
-  toMin, fromMin, fmtTime, timeRangeShort, activeCourts, plural,
+  toMin, fromMin, fmtTime, timeRangeShort, activeCourts, plural, TYPES, typeTag, classTitle, classWho,
 } from '../core.js';
 
 const planMeta = (p) => [
-  p.court_name ? esc(p.court_name) : '',
+  p.court_name ? esc(p.court_name) : (p.location ? esc(p.location) : ''),
   p.coach_name ? esc(p.coach_name) : '',
   p.drill_count ? `${plural(p.drill_count, 'drill')}${p.total_min ? ` · ${p.total_min} min` : ''}` : 'no drills yet',
 ].filter(Boolean).join(' · ');
 
 const planCard = (p) => `
-  <a class="card card-link plan-item" href="#/plan/${p.id}">
+  <a class="card card-link plan-item type-${p.type}" href="#/plan/${p.id}">
     ${p.start_time ? `<div class="time">${fmtTime(p.start_time, true)}<small>${fmtTime(p.end_time, true)}</small></div>` : ''}
-    <div class="grow"><strong>${esc(p.title || p.category_name)}</strong>
-      ${p.title ? `<span class="tag">${esc(p.category_name)}</span>` : ''}
+    <div class="grow"><strong>${esc(classTitle(p))}</strong>
+      ${p.type !== 'academy' ? typeTag(p.type) : ''}${p.title ? `<span class="tag">${esc(classWho(p))}</span>` : ''}
       <div class="muted small">${planMeta(p)}</div></div>
   </a>`;
 
@@ -23,14 +23,17 @@ export async function viewDay(q) {
   if (!isStaff()) return viewUpcoming();
   const date = q.date || today();
   const mine = q.mine === '1';
+  const type = TYPES[q.type] ? q.type : '';
   const view = q.view || (window.innerWidth < 700 ? 'list' : 'courts');
   const link = (o = {}) => {
-    const p = new URLSearchParams({ date, view, ...(mine ? { mine: '1' } : {}), ...o });
+    const p = new URLSearchParams({ date, view, ...(mine ? { mine: '1' } : {}), ...(type ? { type } : {}), ...o });
     if (p.get('mine') === '0') p.delete('mine');
+    if (!p.get('type')) p.delete('type');
     return '#/?' + p;
   };
   const params = new URLSearchParams({ from: date, to: date });
   if (mine) params.set('coach', 'me');
+  if (type) params.set('type', type);
   const plans = await api('GET', '/api/plans?' + params);
   const s = state.settings;
   const courts = activeCourts();
@@ -52,9 +55,13 @@ export async function viewDay(q) {
         ${date !== today() ? `<a class="chip" href="${link({ date: today() })}">Today</a>` : ''}
       </div>
     </div>
+    <div class="type-chips">
+      <a href="${link({ type: '' })}" class="chip ${type ? '' : 'on'}">All</a>
+      ${Object.entries(TYPES).map(([k, t]) => `<a href="${link({ type: k })}" class="chip t-${k} ${type === k ? 'on' : ''}">${t.icon} ${t.label}</a>`).join('')}
+    </div>
     <p class="muted small">${esc(s.club_name)} · ${plural(courts.length, 'court')} · ${fmtTime(s.day_start)} to ${fmtTime(s.day_end)}</p>
     <div id="body"></div>
-    <a class="fab" href="#/plan/new?date=${date}" aria-label="New class">+</a>`;
+    <a class="fab" href="#/plan/new?date=${date}${type ? `&type=${type}` : ''}" aria-label="New class">+</a>`;
   $('#pick').addEventListener('change', (e) => e.target.value && go(link({ date: e.target.value })));
 
   const body = $('#body');
@@ -87,12 +94,12 @@ export async function viewDay(q) {
         const ci = courts.findIndex((c) => c.id === p.court_id) + 2;
         const r1 = Math.max(0, Math.floor((toMin(p.start_time) - start) / slot)) + 2;
         const r2 = Math.min(nSlots, Math.ceil((toMin(p.end_time) - start) / slot)) + 2;
-        return `<a class="gp ${p.coach_id === state.me.id ? 'mine' : ''}" href="#/plan/${p.id}" data-r="${r1}" data-r2="${Math.max(r2, r1 + 1)}" data-c="${ci}">
-          <strong>${esc(p.title || p.category_name)}</strong><span>${timeRangeShort(p)}</span>
+        return `<a class="gp t-${p.type} ${p.coach_id === state.me.id ? 'mine' : ''}" href="#/plan/${p.id}" data-r="${r1}" data-r2="${Math.max(r2, r1 + 1)}" data-c="${ci}">
+          <strong>${p.type !== 'academy' ? TYPES[p.type].icon + ' ' : ''}${esc(classTitle(p))}</strong><span>${timeRangeShort(p)}</span>
           <span>${esc(p.coach_name || 'no coach')}</span></a>`;
       }).join('')}
     </div></div>
-    ${unplaced.length ? `<h2>No court or time set</h2>${unplaced.map(planCard).join('')}` : ''}`;
+    ${unplaced.length ? `<h2>Gym & other (no court or time)</h2>${unplaced.map(planCard).join('')}` : ''}`;
   // Grid placement via CSSOM (the security policy doesn't allow style="" in HTML)
   const grid = $('#grid');
   grid.style.gridTemplateColumns = `3.5rem repeat(${courts.length}, minmax(7.5rem, 1fr))`;
@@ -108,15 +115,18 @@ export async function viewWeek(q) {
   const start = weekStart(q.week ? parseISO(q.week) : new Date());
   const end = addDays(start, 6);
   const group = q.group || '';
+  const type = TYPES[q.type] ? q.type : '';
   const mine = q.mine === '1';
   const link = (w, o = {}) => {
     const p = new URLSearchParams({ week: iso(w) });
     const g = o.group ?? group; if (g) p.set('group', g);
+    const ty = o.type ?? type; if (ty) p.set('type', ty);
     if (o.mine ?? mine) p.set('mine', '1');
     return '#/week?' + p;
   };
   const params = new URLSearchParams({ from: iso(start), to: iso(end) });
   if (group) params.set('category', group);
+  if (type) params.set('type', type);
   if (mine) params.set('coach', 'me');
   const plans = await api('GET', '/api/plans?' + params);
   const days = [...Array(7)].map((_, i) => iso(addDays(start, i)));
@@ -129,6 +139,10 @@ export async function viewWeek(q) {
       <div class="day-title"><span>${fmtShort(start)} – ${fmtShort(end)}</span></div>
       <a class="btn secondary" href="${link(addDays(start, 7))}" aria-label="Next week">›</a>
     </div>
+    ${isStaff() ? `<div class="type-chips">
+      <a href="${link(start, { type: '' })}" class="chip ${type ? '' : 'on'}">All</a>
+      ${Object.entries(TYPES).map(([k, t]) => `<a href="${link(start, { type: k })}" class="chip t-${k} ${type === k ? 'on' : ''}">${t.icon} ${t.label}</a>`).join('')}
+    </div>` : ''}
     ${isStaff() ? `<div class="row toolbar"><select id="grp">${catOptions(group, 'All groups')}</select>
       <a href="${link(start, { mine: !mine })}" class="chip ${mine ? 'on' : ''}">${mine ? '✓ ' : ''}My classes</a></div>` : ''}
     ${!days.includes(t) ? `<p><a href="${link(new Date())}">Go to this week</a></p>` : ''}

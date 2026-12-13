@@ -4,7 +4,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { db, tx, UPLOAD_DIR } = require('../db');
-const { HttpError, wrap, str, intOrNull, ids, LEVELS, isStaff } = require('../util');
+const { HttpError, wrap, str, intOrNull, ids, LEVELS, TYPES, FOCUS, PLACES, pickList, isStaff } = require('../util');
 const { requireAuth, requireRole, requireStaff } = require('../auth');
 
 const router = express.Router();
@@ -17,23 +17,26 @@ const TEXT_FIELDS = [['objective', 500], ['reps', 60], ['players', 100], ['mater
 const categoryIds = (drillId) => db.prepare('SELECT category_id FROM drill_categories WHERE drill_id = ?').all(drillId).map((r) => r.category_id);
 const images = (drillId) => db.prepare('SELECT id, filename, caption FROM drill_images WHERE drill_id = ? ORDER BY position, id').all(drillId);
 
-// A student can see a drill if it's in one of their groups or in a class for one of their groups.
-function studentCanSeeDrill(userId, drillId) {
-  return !!db.prepare(`SELECT 1 FROM drill_categories dc JOIN user_categories uc ON uc.category_id = dc.category_id
-      WHERE dc.drill_id = ? AND uc.user_id = ?
-    UNION SELECT 1 FROM plan_drills pd JOIN plans p ON p.id = pd.plan_id
-      JOIN user_categories uc ON uc.category_id = p.category_id WHERE pd.drill_id = ? AND uc.user_id = ?`)
-    .get(drillId, userId, drillId, userId);
-}
+// A player can see a drill if it's in one of their groups, or in a class they can see
+// (a class for one of their groups, or a private/fitness class they're named in).
+const PLAYER_DRILLS = `SELECT dc.drill_id FROM drill_categories dc JOIN user_categories uc ON uc.category_id = dc.category_id WHERE uc.user_id = ?
+  UNION SELECT pd.drill_id FROM plan_drills pd JOIN plans p ON p.id = pd.plan_id
+    WHERE p.category_id IN (SELECT category_id FROM user_categories WHERE user_id = ?)
+       OR p.id IN (SELECT plan_id FROM plan_players WHERE user_id = ?)`;
+const studentCanSeeDrill = (userId, drillId) => !!db.prepare(`SELECT 1 FROM (${PLAYER_DRILLS}) WHERE drill_id = ?`).get(userId, userId, userId, drillId);
 
 router.get('/drills', requireAuth, wrap((req) => {
   const where = [];
   const params = [];
   if (!isStaff(req.user)) {
-    where.push('d.id IN (SELECT dc.drill_id FROM drill_categories dc JOIN user_categories uc ON uc.category_id = dc.category_id WHERE uc.user_id = ?)');
-    params.push(req.user.id);
+    where.push(`d.id IN (${PLAYER_DRILLS})`);
+    params.push(req.user.id, req.user.id, req.user.id);
   }
-  const rows = db.prepare(`SELECT d.id, d.title, d.objective, d.level, d.duration_min, d.sets, d.reps, d.players,
+  // ?type=fitness, ?focus=core, ?place=gym (stored as comma lists)
+  for (const [q, col, allowed] of [['type', 'types', TYPES], ['focus', 'focus', FOCUS], ['place', 'places', PLACES]]) {
+    if (allowed.includes(req.query[q])) { where.push(`(',' || d.${col} || ',') LIKE ?`); params.push(`%,${req.query[q]},%`); }
+  }
+  const rows = db.prepare(`SELECT d.id, d.title, d.objective, d.level, d.duration_min, d.sets, d.reps, d.players, d.types, d.focus, d.places,
       (d.videos != '') AS has_video,
       (SELECT filename FROM drill_images WHERE drill_id = d.id ORDER BY position, id LIMIT 1) AS thumb
     FROM drills d ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY d.title COLLATE NOCASE`).all(...params);
@@ -59,9 +62,12 @@ function drillValues(body) {
     duration_min: intOrNull(body.duration_min, 600), sets: intOrNull(body.sets, 100), rest_sec: intOrNull(body.rest_sec, 3600) };
   for (const [f, max] of TEXT_FIELDS) v[f] = str(body[f], max);
   v.videos = videos.join('\n');
+  v.types = pickList(body.types, TYPES) || 'academy';
+  v.focus = pickList(body.focus, FOCUS);
+  v.places = pickList(body.places, PLACES);
   return v;
 }
-const COLS = ['title', 'level', 'duration_min', 'sets', 'rest_sec', ...TEXT_FIELDS.map(([f]) => f)];
+const COLS = ['title', 'level', 'duration_min', 'sets', 'rest_sec', 'types', 'focus', 'places', ...TEXT_FIELDS.map(([f]) => f)];
 
 function saveCategories(drillId, categories) {
   db.prepare('DELETE FROM drill_categories WHERE drill_id = ?').run(drillId);
@@ -141,6 +147,7 @@ router.post('/drills/import', requireRole('coach'), wrap((req) => {
     rows.forEach((row, i) => {
       try {
         if (row.level) row.level = String(row.level).toLowerCase().trim();
+        for (const k of ['types', 'focus', 'places']) if (row[k]) row[k] = String(row[k]).replace(/[;|/]/g, ',');
         const v = drillValues(row);
         const cats = String(row.categories || '').split(/[;,|]/).map((s) => s.trim()).filter(Boolean).map(catId);
         const existing = db.prepare('SELECT id FROM drills WHERE title = ? COLLATE NOCASE').get(v.title);

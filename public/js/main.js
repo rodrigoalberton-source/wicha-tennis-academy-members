@@ -18,7 +18,7 @@ const routes = [
   [/^#\/plan\/(\d+)$/, (q, id) => viewPlan(Number(id))],
   [/^#\/drills$/, viewDrills],
   [/^#\/drills\/import$/, viewImport],
-  [/^#\/drill\/new$/, () => viewDrillForm(null)],
+  [/^#\/drill\/new$/, (q) => viewDrillForm(null, q)],
   [/^#\/drill\/(\d+)\/edit$/, (q, id) => viewDrillForm(Number(id))],
   [/^#\/drill\/(\d+)$/, (q, id) => viewDrill(Number(id))],
   [/^#\/club$/, viewClub],

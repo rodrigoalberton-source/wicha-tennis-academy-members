@@ -120,15 +120,57 @@ const migrations = [
     ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE users ADD COLUMN last_login_at TEXT;
   `),
+  // v3: training types. A class is 'academy' (group), 'private' (named players) or 'fitness' (gym/conditioning).
+  // plans is rebuilt so category_id can be empty (private lessons have players instead of a group).
+  () => db.exec(`
+    CREATE TABLE plans_new (
+      id          INTEGER PRIMARY KEY,
+      type        TEXT NOT NULL DEFAULT 'academy' CHECK (type IN ('academy','private','fitness')),
+      date        TEXT NOT NULL,
+      start_time  TEXT,
+      end_time    TEXT,
+      court_id    INTEGER REFERENCES courts(id) ON DELETE SET NULL,
+      coach_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      category_id INTEGER REFERENCES categories(id) ON DELETE CASCADE,   -- group (required for academy)
+      location    TEXT NOT NULL DEFAULT '',                              -- e.g. "Gym" when there is no court
+      title       TEXT NOT NULL DEFAULT '',
+      notes       TEXT NOT NULL DEFAULT '',
+      created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    INSERT INTO plans_new (id, date, start_time, end_time, court_id, coach_id, category_id, title, notes, created_by, created_at)
+      SELECT id, date, start_time, end_time, court_id, coach_id, category_id, title, notes, created_by, created_at FROM plans;
+    DROP TABLE plans;
+    ALTER TABLE plans_new RENAME TO plans;
+    CREATE INDEX plans_date ON plans(date);
+    CREATE TABLE plan_players (
+      plan_id INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (plan_id, user_id)
+    );
+    ALTER TABLE drills ADD COLUMN types TEXT NOT NULL DEFAULT 'academy';  -- comma list: academy,private,fitness
+    ALTER TABLE drills ADD COLUMN focus TEXT NOT NULL DEFAULT '';         -- comma list, see FOCUS in util.js
+    ALTER TABLE drills ADD COLUMN places TEXT NOT NULL DEFAULT '';        -- comma list, see PLACES in util.js
+  `),
 ];
 
 function migrate() {
   const current = db.prepare('PRAGMA user_version').get().user_version;
-  for (let v = current; v < migrations.length; v++) {
-    tx(() => {
-      migrations[v]();
-      db.exec(`PRAGMA user_version = ${v + 1}`);
-    });
+  if (current >= migrations.length) return;
+  // Foreign keys are switched off while migrating so rebuilding a table (DROP + RENAME)
+  // doesn't cascade-delete rows that point to it. They are checked before committing.
+  db.exec('PRAGMA foreign_keys = OFF');
+  try {
+    for (let v = current; v < migrations.length; v++) {
+      tx(() => {
+        migrations[v]();
+        const bad = db.prepare('PRAGMA foreign_key_check').all();
+        if (bad.length) throw new Error(`Migration ${v + 1} broke foreign keys: ${JSON.stringify(bad.slice(0, 3))}`);
+        db.exec(`PRAGMA user_version = ${v + 1}`);
+      });
+    }
+  } finally {
+    db.exec('PRAGMA foreign_keys = ON');
   }
 }
 

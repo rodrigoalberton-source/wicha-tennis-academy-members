@@ -1,7 +1,7 @@
 // Classes: view, create/edit, and "practice mode" to follow along on court from a phone.
 import {
   $, app, esc, api, go, toast, state, isStaff, LEVELS, catOptions, options, iso, parseISO, addDays, today, fmtDay,
-  toMin, fromMin, timeRange, dosage, fmtClock, onLeave, plural,
+  toMin, fromMin, timeRange, dosage, fmtClock, onLeave, plural, TYPES, typeTag, splitList, classTitle,
 } from '../core.js';
 import { drillDetailHtml } from './drills.js';
 
@@ -14,10 +14,12 @@ export async function viewPlan(id) {
   const total = p.drills.reduce((s, d) => s + (eff(d).minutes || 0), 0);
   app.innerHTML = `
     <a href="${isStaff() ? `#/?date=${p.date}` : '#/'}" class="back">‹ Schedule</a>
-    <h1>${esc(p.title || p.category_name)}</h1>
-    <div class="card plan-head">
+    <h1>${esc(classTitle(p))}</h1>
+    <div class="card plan-head type-${p.type}">
+      <p>${typeTag(p.type)}</p>
       <p>📅 <strong>${esc(fmtDay(p.date))}</strong>${p.start_time ? ` · 🕐 ${timeRange(p)}` : ''}</p>
-      <p>${p.court_name ? `🎾 ${esc(p.court_name)} · ` : ''}<span class="tag">${esc(p.category_name)}</span></p>
+      <p>${p.court_name ? `🎾 ${esc(p.court_name)}` : ''}${p.location ? `${p.court_name ? ' · ' : ''}📍 ${esc(p.location)}` : ''}${(p.court_name || p.location) && p.category_name ? ' · ' : ''}${p.category_name ? `<span class="tag">${esc(p.category_name)}</span>` : ''}</p>
+      ${p.players.length ? `<p>🙋 ${p.players.map((x) => esc(x.name)).join(', ')}</p>` : ''}
       ${p.coach_name ? `<p>👤 Coach: ${esc(p.coach_name)}</p>` : ''}
       ${total ? `<p class="total">${plural(p.drills.length, 'drill')} · ${total} min</p>` : ''}
     </div>
@@ -52,15 +54,21 @@ export async function viewPlanForm(id, q) {
   if (!isStaff()) return go('#/');
   const s = state.settings;
   const slot = s.slot_minutes;
-  const [plan, drills, coaches] = await Promise.all([
+  const [plan, drills, coaches, students] = await Promise.all([
     id ? api('GET', `/api/plans/${id}`) : {
+      type: TYPES[q.type] ? q.type : 'academy',
       date: q.date || today(), start_time: q.start || '', end_time: q.start ? fromMin(Math.min(1440, toMin(q.start) + slot)) : '',
-      court_id: q.court || '', coach_id: state.me.id, category_id: q.group || '', title: '', notes: '', drills: [],
+      court_id: q.court || '', coach_id: state.me.id, category_id: q.group || '', location: '', title: '', notes: '', drills: [], players: [],
     },
     api('GET', '/api/drills'),
     api('GET', '/api/coaches'),
+    api('GET', '/api/students'),
   ]);
-  if (!state.categories.length) {
+  let type = plan.type;
+  const players = plan.players.map((x) => x.id);
+  const studentById = Object.fromEntries(students.map((x) => [x.id, x]));
+  for (const x of plan.players) studentById[x.id] ||= x; // inactive players already in the class
+  if (!state.categories.length && !students.length) {
     app.innerHTML = `<div class="card">You need at least one group first. ${state.me.role === 'coach' ? '<a href="#/groups">Create groups</a>' : 'Ask the head coach to create one.'}</div>`;
     return;
   }
@@ -72,20 +80,28 @@ export async function viewPlanForm(id, q) {
     <a href="${id ? `#/plan/${id}` : '#/'}" class="back">‹ Cancel</a>
     <h1>${id ? 'Edit class' : 'New class'}</h1>
     <form id="f" class="stack">
+      <div class="seg type-seg" id="tseg">${Object.entries(TYPES).map(([k, t]) => `<button type="button" data-type="${k}" class="${type === k ? 'on' : ''}">${t.icon} ${t.label}<small>${t.hint}</small></button>`).join('')}</div>
       <fieldset class="card fields"><legend>When & where</legend>
         <div class="full"><label>Date</label><input type="date" name="date" value="${esc(plan.date)}" required></div>
         <div><label>From</label><input type="time" name="start_time" value="${esc(plan.start_time || '')}" step="300"></div>
         <div><label>To</label><input type="time" name="end_time" value="${esc(plan.end_time === '24:00' ? '23:59' : plan.end_time || '')}" step="300"></div>
         <div><label>Court</label><select name="court_id">${options(courts, plan.court_id, 'No court')}</select></div>
         <div><label>Coach</label><select name="coach_id">${options(coaches, plan.coach_id, 'Unassigned')}</select></div>
-        <div class="full"><label>Group</label><select name="category_id" required>${catOptions(plan.category_id, 'Choose…')}</select></div>
+        <div class="full" id="locwrap"><label>Location <span class="muted small">(if not on a court)</span></label><input name="location" value="${esc(plan.location || '')}" placeholder="e.g. Gym · Track · Club house"></div>
+        <div class="full" id="grpwrap"><label id="grplabel">Group</label><select name="category_id">${catOptions(plan.category_id, 'Choose…')}</select></div>
+        <div class="full" id="plwrap"><label id="pllabel">Players</label>
+          <div id="plsel" class="chips"></div>
+          <input id="plq" type="search" placeholder="Search players to add…" autocomplete="off">
+          <div id="plres" class="picker small-picker"></div></div>
         <div class="full"><label>Title (optional)</label><input name="title" value="${esc(plan.title)}" placeholder="e.g. Crosscourt forehand + serve"></div>
-        <div class="full"><label>Notes for the group (optional)</label><textarea name="notes" rows="2" placeholder="Focus of the day, what to bring…">${esc(plan.notes)}</textarea></div>
+        <div class="full"><label>Notes (optional)</label><textarea name="notes" rows="2" placeholder="Focus of the day, what to bring…">${esc(plan.notes)}</textarea></div>
       </fieldset>
       <fieldset class="card"><legend>Drills <span class="total" id="total"></span></legend>
         <div id="sel"></div>
         <h3>Add drills</h3>
-        <div class="filters two"><input id="pq" type="search" placeholder="Search drills…"><select id="pgrp">${catOptions(plan.category_id, 'All groups')}</select></div>
+        <div class="filters three-col"><input id="pq" type="search" placeholder="Search drills…">
+          <select id="ptype"><option value="">All types</option>${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('')}</select>
+          <select id="pgrp">${catOptions(plan.category_id, 'All groups')}</select></div>
         <div class="picker" id="picker"></div>
         ${drills.length ? '' : '<p class="muted small">No drills yet. <a href="#/drill/new">Add the first one</a></p>'}
       </fieldset>
@@ -124,7 +140,9 @@ export async function viewPlanForm(id, q) {
   function renderPicker() {
     const text = $('#pq').value.toLowerCase();
     const g = Number($('#pgrp').value);
-    const list = drills.filter((d) => (!text || d.title.toLowerCase().includes(text) || (d.objective || '').toLowerCase().includes(text)) && (!g || d.categories.includes(g)));
+    const t = $('#ptype').value;
+    const list = drills.filter((d) => (!text || d.title.toLowerCase().includes(text) || (d.objective || '').toLowerCase().includes(text))
+      && (!g || d.categories.includes(g)) && (!t || splitList(d.types).includes(t)));
     $('#picker').innerHTML = list.map((d) => `<button type="button" data-add="${d.id}"><span>+ ${esc(d.title)} <span class="tag level">${esc(LEVELS[d.level] || d.level)}</span></span><span class="muted small">${d.duration_min ? d.duration_min + ' min' : ''}</span></button>`).join('')
       || '<p class="muted small center">No drills match that filter.</p>';
   }
@@ -148,6 +166,38 @@ export async function viewPlanForm(id, q) {
   });
   $('#pq').addEventListener('input', renderPicker);
   $('#pgrp').addEventListener('change', renderPicker);
+  $('#ptype').addEventListener('change', renderPicker);
+
+  // Type switch: academy = group; private = players; fitness = group and/or players, maybe no court.
+  function syncType() {
+    for (const b of form.querySelectorAll('#tseg button')) b.classList.toggle('on', b.dataset.type === type);
+    $('#grpwrap').classList.toggle('hidden', type === 'private');
+    $('#grplabel').textContent = type === 'academy' ? 'Group' : 'Group (optional)';
+    $('#pllabel').textContent = type === 'private' ? 'Players' : 'Players (optional, besides the group)';
+    $('#plwrap').classList.toggle('hidden', type === 'academy');
+    $('#locwrap').classList.toggle('hidden', type !== 'fitness' && !form.location.value);
+  }
+  $('#tseg').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-type]'); if (!b) return;
+    type = b.dataset.type; $('#ptype').value = type; syncType(); renderPicker();
+  });
+  // Players picker
+  function renderPlayers() {
+    $('#plsel').innerHTML = players.map((pid) => `<span class="chip on">${esc(studentById[pid]?.name || '?')} <button type="button" class="x" data-rm="${pid}" aria-label="Remove">✕</button></span>`).join('')
+      || '<span class="muted small">No players added.</span>';
+    const t = $('#plq').value.trim().toLowerCase();
+    const list = students.filter((x) => !players.includes(x.id) && (!t || x.name.toLowerCase().includes(t) || x.username.includes(t))).slice(0, t ? 20 : 6);
+    $('#plres').innerHTML = list.map((x) => `<button type="button" data-addp="${x.id}"><span>+ ${esc(x.name)}</span><span class="muted small">${esc(x.username)}</span></button>`).join('')
+      || `<p class="muted small center">${students.length ? 'No matches.' : 'No players yet. The head coach adds them in Club → People.'}</p>`;
+  }
+  $('#plwrap').addEventListener('click', (e) => {
+    const add = e.target.closest('[data-addp]'); const rm = e.target.closest('[data-rm]');
+    if (add) { players.push(Number(add.dataset.addp)); $('#plq').value = ''; }
+    if (rm) players.splice(players.indexOf(Number(rm.dataset.rm)), 1);
+    if (add || rm) renderPlayers();
+  });
+  $('#plq').addEventListener('input', renderPlayers);
+  renderPlayers(); syncType();
   form.category_id.addEventListener('change', () => { $('#pgrp').value = form.category_id.value; renderPicker(); });
   renderSelected(); renderPicker();
 
@@ -156,9 +206,11 @@ export async function viewPlanForm(id, q) {
     let end = form.end_time.value;
     if (end === '23:59') end = '24:00';
     const body = {
-      date: form.date.value, start_time: form.start_time.value, end_time: end,
+      type, date: form.date.value, start_time: form.start_time.value, end_time: end,
       court_id: form.court_id.value || null, coach_id: form.coach_id.value || null,
-      category_id: Number(form.category_id.value), title: form.title.value, notes: form.notes.value, drills: selected,
+      category_id: type === 'private' ? null : (Number(form.category_id.value) || null),
+      players: type === 'academy' ? [] : players, location: form.location.value,
+      title: form.title.value, notes: form.notes.value, drills: selected,
     };
     try {
       const r = await api(id ? 'PUT' : 'POST', id ? `/api/plans/${id}` : '/api/plans', body);

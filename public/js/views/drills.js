@@ -1,7 +1,7 @@
 // Drill library: list, detail, form (with photos) and spreadsheet import.
 import {
   $, app, esc, lines, api, go, toast, state, isStaff, isCoach, LEVELS, catTags, catOptions, catChecks, checked,
-  videosHtml, dosage, mediaUrl, plural,
+  videosHtml, dosage, mediaUrl, plural, TYPES, FOCUS, PLACES, splitList, typeTags, listTags, valueChecks, checkedValues,
 } from '../core.js';
 import { uploadImage } from '../images.js';
 import { parseCSV, rowsToDrills, TEMPLATE_CSV } from '../csv.js';
@@ -34,13 +34,22 @@ export function drillDetailHtml(d, o = {}) {
 
 export async function viewDrills(q) {
   const drills = await api('GET', '/api/drills');
+  const type = TYPES[q.type] ? q.type : '';
+  const count = (t) => drills.filter((d) => splitList(d.types).includes(t)).length;
   app.innerHTML = `
     <div class="row spread"><h1>Drills</h1>
-      ${isStaff() ? `<div class="row">${isCoach() ? '<a class="btn secondary" href="#/drills/import">Import</a>' : ''}<a class="btn" href="#/drill/new">+ New</a></div>` : ''}</div>
+      ${isStaff() ? `<div class="row">${isCoach() ? '<a class="btn secondary" href="#/drills/import">Import</a>' : ''}<a class="btn" href="#/drill/new${type ? `?type=${type}` : ''}">+ New</a></div>` : ''}</div>
+    <div class="seg seg-4">
+      <a href="#/drills" class="${type ? '' : 'on'}">All</a>
+      ${Object.entries(TYPES).map(([k, t]) => `<a href="#/drills?type=${k}" class="${type === k ? 'on' : ''}">${t.icon} ${t.label} <span class="n">${count(k)}</span></a>`).join('')}
+    </div>
     <div class="filters">
       <input id="q" type="search" placeholder="Search…" value="${esc(q.q || '')}">
       <select id="c">${catOptions(q.group || '', 'Group')}</select>
       <select id="l"><option value="">Level</option>${Object.entries(LEVELS).filter(([k]) => k !== 'all').map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      ${type === 'fitness' ? `
+      <select id="fo"><option value="">Focus</option>${Object.entries(FOCUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      <select id="pl"><option value="">Where</option>${Object.entries(PLACES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>` : ''}
     </div>
     <p class="muted small" id="count"></p>
     <div class="drill-list" id="list"></div>`;
@@ -48,21 +57,26 @@ export async function viewDrills(q) {
     const text = $('#q').value.toLowerCase();
     const c = Number($('#c').value);
     const l = $('#l').value;
-    const list = drills.filter((d) => (!text || d.title.toLowerCase().includes(text) || (d.objective || '').toLowerCase().includes(text))
-      && (!c || d.categories.includes(c)) && (!l || d.level === l || d.level === 'all'));
-    $('#count').textContent = `${list.length} of ${plural(drills.length, 'drill')}`;
+    const fo = $('#fo')?.value;
+    const pl = $('#pl')?.value;
+    const pool = type ? drills.filter((d) => splitList(d.types).includes(type)) : drills;
+    const list = pool.filter((d) => (!text || d.title.toLowerCase().includes(text) || (d.objective || '').toLowerCase().includes(text))
+      && (!c || d.categories.includes(c)) && (!l || d.level === l || d.level === 'all')
+      && (!fo || splitList(d.focus).includes(fo)) && (!pl || splitList(d.places).includes(pl)));
+    $('#count').textContent = `${list.length} of ${plural(pool.length, type ? `${TYPES[type].label.toLowerCase()} drill` : 'drill')}`;
+    const icon = (d) => (splitList(d.types).includes('fitness') && !splitList(d.types).includes('academy') ? '💪' : '🎾');
     $('#list').innerHTML = list.map((d) => `
       <a class="card card-link drill-card" href="#/drill/${d.id}">
-        ${d.thumb ? `<img class="thumb" src="${mediaUrl(d.thumb)}" alt="" loading="lazy">` : '<div class="thumb ph">🎾</div>'}
+        ${d.thumb ? `<img class="thumb" src="${mediaUrl(d.thumb)}" alt="" loading="lazy">` : `<div class="thumb ph">${icon(d)}</div>`}
         <div class="drill-card-body">
           <strong>${esc(d.title)}</strong> ${d.has_video ? '<span class="vid" title="Has video">▶</span>' : ''}
           ${d.objective ? `<div class="muted small clamp">${esc(d.objective)}</div>` : ''}
           <div class="small">${dosage({ sets: d.sets, reps: d.reps, minutes: d.duration_min })}</div>
-          <div><span class="tag level">${esc(LEVELS[d.level] || d.level)}</span>${catTags(d.categories)}</div>
+          <div>${type ? '' : typeTags(d.types)}<span class="tag level">${esc(LEVELS[d.level] || d.level)}</span>${listTags(d.focus, FOCUS, 'focus')}${catTags(d.categories)}</div>
         </div>
-      </a>`).join('') || `<p class="muted">${drills.length ? 'No drills match those filters.' : 'No drills yet.'}</p>`;
+      </a>`).join('') || `<p class="muted">${pool.length ? 'No drills match those filters.' : 'No drills here yet.'}</p>`;
   }
-  ['#q', '#c', '#l'].forEach((s) => $(s).addEventListener('input', render));
+  ['#q', '#c', '#l', '#fo', '#pl'].forEach((sel) => $(sel)?.addEventListener('input', render));
   render();
 }
 
@@ -71,7 +85,8 @@ export async function viewDrill(id) {
   app.innerHTML = `
     <a href="#/drills" class="back">‹ Drills</a>
     <h1>${esc(d.title)}</h1>
-    <p><span class="tag level">${esc(LEVELS[d.level] || d.level)}</span>${catTags(d.categories)}</p>
+    <p>${typeTags(d.types)}<span class="tag level">${esc(LEVELS[d.level] || d.level)}</span>${catTags(d.categories)}</p>
+    ${d.focus || d.places ? `<p class="small">${d.focus ? `<strong>Focus:</strong> ${listTags(d.focus, FOCUS, 'focus')}` : ''} ${d.places ? `<strong>Where:</strong> ${listTags(d.places, PLACES, 'place')}` : ''}</p>` : ''}
     <div class="drill-detail">${drillDetailHtml(d)}</div>
     ${isStaff() ? `<div class="row actions"><a class="btn" href="#/drill/${d.id}/edit">Edit</a>${isCoach() ? '<button class="danger" id="del">Delete</button>' : ''}</div>` : ''}`;
   $('#del')?.addEventListener('click', async () => {
@@ -80,9 +95,9 @@ export async function viewDrill(id) {
   });
 }
 
-export async function viewDrillForm(id) {
+export async function viewDrillForm(id, q = {}) {
   if (!isStaff()) return go('#/drills');
-  const d = id ? await api('GET', `/api/drills/${id}`) : { level: 'all', categories: [], images: [] };
+  const d = id ? await api('GET', `/api/drills/${id}`) : { level: 'all', categories: [], images: [], types: TYPES[q.type] ? q.type : 'academy', focus: '', places: '' };
   const images = d.images.map((i) => ({ filename: i.filename, caption: i.caption }));
   const val = (k) => esc(d[k] ?? '');
   const ta = (name, label, hint, rows = 4) => `<div class="full"><label>${label}</label><textarea name="${name}" rows="${rows}" placeholder="${hint}">${val(name)}</textarea></div>`;
@@ -95,7 +110,12 @@ export async function viewDrillForm(id) {
         <div class="full"><label>Drill name *</label><input name="title" value="${val('title')}" required placeholder="e.g. Crosscourt forehand rally"></div>
         <div class="full"><label>Objective</label><input name="objective" value="${val('objective')}" placeholder="e.g. Consistency and depth on the crosscourt forehand"></div>
         <div><label>Level</label><select name="level">${Object.entries(LEVELS).map(([k, v]) => `<option value="${k}" ${d.level === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+        <div class="full"><label>Training type <span class="muted small">(where you use it, pick one or more)</span></label>${valueChecks('types', TYPES, d.types)}</div>
         <div class="full"><label>Groups</label>${catChecks('cat', d.categories)}<p class="muted small">Players see the drills for their groups in the library.</p></div>
+      </fieldset>
+      <fieldset class="card fields" id="fitfs"><legend>Fitness details</legend>
+        <div class="full"><label>Focus</label>${valueChecks('focus', FOCUS, d.focus)}</div>
+        <div class="full"><label>Where it can be done</label>${valueChecks('places', PLACES, d.places)}</div>
       </fieldset>
       <fieldset class="card fields"><legend>Time & reps</legend>
         <div><label>Total time (min)</label><input type="number" inputmode="numeric" min="0" name="duration_min" value="${val('duration_min')}"></div>
@@ -126,6 +146,9 @@ export async function viewDrillForm(id) {
     </form>`;
 
   const form = $('#f');
+  const syncFit = () => $('#fitfs').classList.toggle('hidden', !checkedValues(form, 'types').includes('fitness') && !d.focus && !d.places);
+  form.addEventListener('change', (e) => { if (e.target.name === 'types') syncFit(); });
+  syncFit();
   function renderImgs() {
     $('#imgs').innerHTML = images.map((im, i) => `
       <div class="img-item" data-i="${i}">
@@ -166,6 +189,10 @@ export async function viewDrillForm(id) {
     const body = Object.fromEntries(new FormData(form));
     delete body.cat;
     body.categories = checked(form, 'cat');
+    body.types = checkedValues(form, 'types');
+    body.focus = checkedValues(form, 'focus');
+    body.places = checkedValues(form, 'places');
+    if (!body.types.length) { $('#err').textContent = 'Pick at least one training type'; return; }
     body.images = images;
     try {
       const r = await api(id ? 'PUT' : 'POST', id ? `/api/drills/${id}` : '/api/drills', body);

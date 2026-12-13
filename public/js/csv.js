@@ -42,6 +42,15 @@ const ALIASES = {
   variations: ['variations', 'progressions', 'variantes'],
   videos: ['videos', 'video', 'links', 'link'],
   categories: ['groups', 'group', 'categories', 'category', 'categorias'],
+  types: ['type', 'types', 'training_type', 'tipo', 'tipos'],
+  focus: ['focus', 'foco', 'enfoque'],
+  places: ['where', 'place', 'places', 'location', 'lugar', 'donde'],
+};
+// Words people may type in the type / focus / where columns -> stored values
+const VALUE_ALIASES = {
+  types: { academy: 'academy', group: 'academy', clinic: 'academy', academia: 'academy', grupal: 'academy', private: 'private', privada: 'private', 'private lesson': 'private', individual: 'private', fitness: 'fitness', gym: 'fitness', gimnasio: 'fitness', conditioning: 'fitness', fisico: 'fitness', 'preparacion fisica': 'fitness' },
+  focus: { velocidad: 'speed', agilidad: 'agility', potencia: 'power', fuerza: 'strength', resistencia: 'endurance', 'juego de pies': 'footwork', movilidad: 'mobility', recuperacion: 'recovery', tecnica: 'technique', tactica: 'tactics' },
+  places: { cancha: 'court', gimnasio: 'gym', 'aire libre': 'outdoor', afuera: 'outdoor', casa: 'home' },
 };
 const LEVEL_ALIASES = { principiante: 'beginner', intermedio: 'intermediate', avanzado: 'advanced', competencia: 'competition', todos: 'all' };
 const MULTILINE = ['steps', 'keys', 'errors', 'variations', 'videos', 'setup'];
@@ -59,6 +68,10 @@ export function rowsToDrills(rows) {
       let v = r[i].trim();
       if (MULTILINE.includes(f)) v = v.split(/\s*\|\s*|\r?\n/).map((s) => s.trim()).filter(Boolean).join('\n');
       if (f === 'level') v = LEVEL_ALIASES[v.toLowerCase()] || v.toLowerCase();
+      if (VALUE_ALIASES[f]) {
+        v = v.split(/[,;|/]/).map((x) => x.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''))
+          .filter(Boolean).map((x) => VALUE_ALIASES[f][x] || x).join(',');
+      }
       d[f] = v;
     });
     return d;
@@ -66,8 +79,10 @@ export function rowsToDrills(rows) {
 }
 
 export const TEMPLATE_CSV = [
-  'name,objective,level,groups,duration_min,sets,reps,rest_sec,players,equipment,setup,steps,keys,mistakes,variations,videos',
-  'Crosscourt forehand rally,Consistency and depth on the crosscourt forehand,intermediate,"Juniors, Adults",10,3,20 shots,60,2,Ball basket,"Both players on the baseline, crosscourt",'
+  'name,type,objective,level,groups,duration_min,sets,reps,rest_sec,players,equipment,setup,steps,keys,mistakes,variations,videos,focus,where',
+  'Crosscourt forehand rally,"academy, private",Consistency and depth on the crosscourt forehand,intermediate,"Juniors, Adults",10,3,20 shots,60,2,Ball basket,"Both players on the baseline, crosscourt",'
     + 'Rally forehand crosscourt|Clear the net by about 3 feet|Count consecutive shots,Split-step on every shot|Finish the swing high,Hitting flat into the net,'
-    + 'Add a target near the baseline|Alternate crosscourt and down the line,https://www.instagram.com/reel/XXXXXXXX/',
+    + 'Add a target near the baseline|Alternate crosscourt and down the line,https://www.instagram.com/reel/XXXXXXXX/,,',
+  'Lateral band walks,fitness,Hip strength for lateral movement,all,"Juniors, Adults",8,3,15 steps each way,30,1+,Mini band,,'
+    + 'Band above the knees|Half squat|Step sideways keeping tension,Knees out|Chest up,,,,"strength, footwork","gym, home, court"',
 ].join('\r\n');

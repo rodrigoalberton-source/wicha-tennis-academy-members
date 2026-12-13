@@ -13,31 +13,45 @@ const GROUPS = [['Junior Development', 'Ages 8–12'], ['Juniors', 'Ages 12–16
 
 const DRILLS = [
   { title: 'Crosscourt forehand rally', objective: 'Consistency and depth on the crosscourt forehand', level: 'intermediate', duration_min: 12,
-    sets: 3, reps: '20 shots in a row', rest_sec: 60, players: '2', materials: 'Ball basket', groups: [2, 3, 4],
+    sets: 3, reps: '20 shots in a row', rest_sec: 60, players: '2', materials: 'Ball basket', groups: [2, 3, 4], types: 'academy,private',
     setup: 'Both players on the baseline, crosscourt (forehand to forehand).',
     steps: 'Rally forehand crosscourt\nClear the net by about 3 feet\nCount consecutive shots without a miss\nOn a miss, the count goes back to 0',
     keys: 'Split-step as the opponent makes contact\nEarly preparation\nFinish the swing above the shoulder',
     errors: 'Hitting flat into the net\nStanding still after the shot', variations: 'Add a target near the baseline (cone)\nAlternate one crosscourt and one down the line' },
   { title: 'Serve to targets', objective: 'Serve accuracy: T, body and wide', level: 'all', duration_min: 15, sets: 3, reps: '10 serves per target', rest_sec: 45,
-    players: '1–4', materials: 'Cones or rings, ball basket', groups: [2, 3, 4], setup: '3 cones in each service box: T, body and wide.',
+    players: '1–4', materials: 'Cones or rings, ball basket', groups: [2, 3, 4], types: 'academy,private', setup: '3 cones in each service box: T, body and wide.',
     steps: 'Sets of 10 serves to the T\nSets of 10 to the body\nSets of 10 out wide\nRecord the hits for each set',
     keys: 'Toss to the same spot every time\nPronate at contact', errors: 'Tossing behind the head' },
   { title: 'Traffic-light split-step', objective: 'Split-step timing and first-step reaction', level: 'beginner', duration_min: 8, sets: 4, reps: '45 s', rest_sec: 30,
-    players: 'Group', materials: 'None', groups: [1, 2], setup: 'Players in a line on the baseline, coach at the net.',
+    players: 'Group', materials: 'None', groups: [1, 2], types: 'academy,fitness', focus: 'footwork,agility', places: 'court', setup: 'Players in a line on the baseline, coach at the net.',
     steps: 'Coach calls "yellow": split-step\n"Green": move right\n"Red": move left\nSpeed up every set',
     keys: 'Land on the balls of your feet\nKnees bent' },
   { title: 'Volley wall', objective: 'Quick hands at the net', level: 'intermediate', duration_min: 10, sets: 4, reps: '2 min', rest_sec: 30,
-    players: '2', materials: 'Balls', groups: [2, 3], setup: 'One player at the net, the other on the service line.',
+    players: '2', materials: 'Balls', groups: [2, 3], types: 'academy,private', setup: 'One player at the net, the other on the service line.',
     steps: 'Continuous volleys, no bounce\nSwitch every 2 minutes', keys: 'Racket out in front\nShort punch, no swing' },
   { title: '3-shot point', objective: 'Build the point: serve + 1 + attack', level: 'competition', duration_min: 20, reps: 'First to 10 points',
-    players: '2', materials: 'Balls', groups: [3], steps: 'Play the full point\nOnly counts if the server attacks on the third shot\nDouble points for winning at the net' },
+    players: '2', materials: 'Balls', groups: [3], types: 'academy,private', steps: 'Play the full point\nOnly counts if the server attacks on the third shot\nDouble points for winning at the net' },
   { title: 'Snail race', objective: 'Coordination and racket control', level: 'beginner', duration_min: 10, sets: 3, reps: '1 lap of the course',
-    players: 'Group', materials: 'Foam balls, cones', groups: [1], steps: 'Carry the ball on the racket through a cone course\nIf it falls, go back to the previous cone' },
+    players: 'Group', materials: 'Foam balls, cones', groups: [1], types: 'academy', steps: 'Carry the ball on the racket through a cone course\nIf it falls, go back to the previous cone' },
+  { title: '5-10-5 pro agility shuttle', objective: 'Change of direction and acceleration', level: 'all', duration_min: 10, sets: 6, reps: '1 shuttle', rest_sec: 60,
+    players: '1+', materials: '3 cones', groups: [2, 3], types: 'fitness', focus: 'agility,speed', places: 'court,outdoor,gym',
+    setup: '3 cones in a line, 5 yards apart.', steps: 'Start at the middle cone\nSprint 5 yards right, touch the line\nSprint 10 yards left, touch the line\nSprint 5 yards back through the middle',
+    keys: 'Stay low on the turns\nPlant with the outside foot', errors: 'Rounding the turns\nStanding up between cones' },
+  { title: 'Medicine ball rotational throw', objective: 'Rotational power for forehand and backhand', level: 'intermediate', duration_min: 12, sets: 3, reps: '8 per side', rest_sec: 60,
+    players: '1–2', materials: '2–4 kg medicine ball, wall', groups: [3], types: 'fitness', focus: 'power,core', places: 'gym,outdoor',
+    steps: 'Stand sideways to the wall, ball at the hip\nLoad the back leg\nRotate hips first, then shoulders, and throw\nCatch and repeat; switch sides',
+    keys: 'Power comes from the legs and hips\nKeep the arms long', errors: 'Throwing with the arms only' },
+  { title: 'Lateral band walks', objective: 'Hip strength and stable lateral movement', level: 'all', duration_min: 8, sets: 3, reps: '15 steps each way', rest_sec: 30,
+    players: '1+', materials: 'Mini band', groups: [1, 2, 3, 4], types: 'fitness', focus: 'strength,footwork', places: 'gym,home,court',
+    steps: 'Band above the knees\nHalf squat, feet hip-width\nStep sideways keeping tension on the band', keys: 'Knees out\nChest up' },
+  { title: 'Post-match mobility flow', objective: 'Recover faster after training', level: 'all', duration_min: 10, reps: '45 s per position',
+    players: '1+', materials: 'Mat', groups: [2, 3, 4], types: 'fitness', focus: 'mobility,recovery', places: 'home,gym',
+    steps: "World's greatest stretch\nHip 90/90\nThoracic rotations\nCalf and hamstring stretch" },
 ];
 
 tx(() => {
   const groupIds = GROUPS.map(([n, d]) => Number(db.prepare('INSERT INTO categories (name, description) VALUES (?,?)').run(n, d).lastInsertRowid));
-  const cols = ['title', 'objective', 'level', 'duration_min', 'sets', 'reps', 'rest_sec', 'players', 'materials', 'setup', 'steps', 'keys', 'errors', 'variations'];
+  const cols = ['title', 'objective', 'level', 'duration_min', 'sets', 'reps', 'rest_sec', 'players', 'materials', 'setup', 'steps', 'keys', 'errors', 'variations', 'types', 'focus', 'places'];
   const drillIds = DRILLS.map((d) => {
     const id = Number(db.prepare(`INSERT INTO drills (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`)
       .run(...cols.map((c) => d[c] ?? (['duration_min', 'sets', 'rest_sec'].includes(c) ? null : ''))).lastInsertRowid);
@@ -54,13 +68,16 @@ tx(() => {
   };
   const headCoach = db.prepare("SELECT id FROM users WHERE role = 'coach' ORDER BY id LIMIT 1").get().id;
   const coaches = [headCoach, ...['Ana', 'Bruno', 'Carla', 'Diego', 'Elena'].map((n) => user(n.toLowerCase(), `${n} (demo)`, 'subcoach'))];
-  user('player', 'Demo Player', 'student', [2]);
+  const player = user('player', 'Demo Player', 'student', [2]);
+  const sofia = user('sofia', 'Sofia (demo)', 'student', [3]);
 
   const courts = db.prepare('SELECT id FROM courts ORDER BY position').all().map((c) => c.id);
   const iso = (offset) => { const d = new Date(); d.setDate(d.getDate() + offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const plan = (day, start, end, court, coach, group, title, notes, list) => {
-    const id = Number(db.prepare('INSERT INTO plans (date, start_time, end_time, court_id, coach_id, category_id, title, notes, created_by) VALUES (?,?,?,?,?,?,?,?,?)')
-      .run(iso(day), start, end, courts[court - 1], coaches[coach - 1], groupIds[group - 1], title, notes, headCoach).lastInsertRowid);
+  const plan = (day, start, end, court, coach, group, title, notes, list, extra = {}) => {
+    const id = Number(db.prepare('INSERT INTO plans (type, date, start_time, end_time, court_id, coach_id, category_id, location, title, notes, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .run(extra.type || 'academy', iso(day), start, end, court ? courts[court - 1] : null, coaches[coach - 1], group ? groupIds[group - 1] : null,
+        extra.location || '', title, notes, headCoach).lastInsertRowid);
+    (extra.players || []).forEach((u) => db.prepare('INSERT INTO plan_players VALUES (?,?)').run(id, u));
     list.forEach(([di, min, n], i) => db.prepare('INSERT INTO plan_drills (plan_id, drill_id, position, minutes, notes) VALUES (?,?,?,?,?)').run(id, drillIds[di - 1], i, min, n || ''));
   };
   plan(0, '17:00', '18:00', 1, 2, 1, 'Junior Development – coordination', '', [[3, 8], [6, 10]]);
@@ -70,8 +87,13 @@ tx(() => {
   plan(0, '19:00', '20:00', 5, 5, 4, 'Adults intermediate', '', [[1, 15], [4, 10]]);
   plan(0, '20:00', '21:00', 6, 6, 4, 'Adults – serve', '', [[2, 20]]);
   plan(1, '17:00', '18:00', 2, 3, 2, 'Juniors – consistency', '', [[1, 20], [4, 10]]);
+  // private lessons and fitness
+  plan(0, '17:00', '18:00', 4, 6, null, '', 'Work on the second serve.', [[2, 25], [1, 20]], { type: 'private', players: [player] });
+  plan(0, '20:00', '21:00', 4, 2, null, 'Sofia – match prep', '', [[5, 30], [2, 20]], { type: 'private', players: [sofia] });
+  plan(0, '17:00', '18:00', null, 5, 3, 'High Performance – speed & power', 'Gym first, then court 6 if free.', [[7, 10], [8, 12], [9, 8], [10, 10]], { type: 'fitness', location: 'Gym' });
+  plan(1, '18:00', '18:45', null, 5, 2, 'Juniors – agility', '', [[3, 8], [7, 10], [9, 8]], { type: 'fitness', location: 'Court side' });
 });
 
 console.log('Sample data loaded.');
-console.log('Demo users (password demo123): ana, bruno, carla, diego, elena (coaches) and player');
+console.log('Demo users (password demo123): ana, bruno, carla, diego, elena (coaches), player and sofia (players)');
 if (admin) console.log(`Head coach: ${admin.username} / ${admin.password}`);

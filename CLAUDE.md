@@ -58,6 +58,12 @@ npm test         # ALWAYS run before committing
 In the database and API, player groups are called `categories` and a class is a `plan`. In the UI they are **Groups** and **Classes**.
 Keep the internal names (renaming tables is not worth the risk); use the UI names in all user-facing text.
 
+## Training types
+Three kinds of classes and drills: **Academy** (group classes on court), **Private** (private lessons for named players) and
+**Fitness** (gym / conditioning, may have no court: use `location`). A drill can belong to several types; fitness drills also have
+focus (speed, agility, power…) and where (court, gym, outdoor, home). Players see a class if it's for one of their groups **or** they're
+in `plan_players`; they see a drill if it's in their groups or in a class they can see. Colors: academy navy, private sky, fitness green.
+
 ## Accounts and passwords
 - Club → **People** (head coach only): list of coaches/players with search; each profile has Call / WhatsApp / Text / Email buttons,
   username, contact details, groups, last sign-in and private notes.
@@ -78,8 +84,8 @@ Keep the internal names (renaming tables is not worth the risk); use the UI name
 ## Data model (summary)
 - `users` (role: coach | subcoach | student, active, phone, email, notes [head coach only], must_change_password, last_login_at) · `user_categories`
 - `categories` (= groups) · `courts` (name, position, active) · `settings` (app_name, club_name, day_start, day_end, slot_minutes)
-- `drills` (title, objective, level [all|beginner|intermediate|advanced|competition], duration_min, sets, reps, rest_sec, players, materials, setup, steps, keys, errors, variations, videos — long text fields are "one line = one item") · `drill_categories` · `drill_images`
-- `plans` = class (date, start_time, end_time, court_id, coach_id, category_id, title, notes, created_by) · `plan_drills` (order, plus minutes/sets/reps/notes that override the drill's)
+- `drills` (title, objective, level [all|beginner|intermediate|advanced|competition], duration_min, sets, reps, rest_sec, players, materials, setup, steps, keys, errors, variations, videos — long text fields are "one line = one item"; types, focus, places — comma lists, values in TYPES/FOCUS/PLACES of src/util.js and public/js/core.js) · `drill_categories` · `drill_images`
+- `plans` = class (type [academy|private|fitness], date, start_time, end_time, court_id, coach_id, category_id [required for academy, empty for private], location, title, notes, created_by) · `plan_players` (players named in private/fitness classes) · `plan_drills` (order, plus minutes/sets/reps/notes that override the drill's)
 
 ## Branding
 Matches wichatennisacademy.com: CSS variables in `public/styles.css` (`--ink #0a1433`, `--navy #111f4d`, `--royal #2e469e`, `--sky #02befe`, `--bg #f7f4ee` ivory, `--stone #ece6db`),
