@@ -67,28 +67,41 @@ async function route() {
   const found = routes.map(([re, fn, pub]) => [path.match(re), fn, pub]).find(([m]) => m);
   if (!found) return go('#/');
   const [m, fn, pub] = found;
+  const my = ++navSeq;
+  // Instant feedback: the tab lights up right away, and a loading bar shows if the screen takes a moment.
+  if (state.me && !pub) renderNav(path);
+  const slow = setTimeout(() => document.body.classList.add('loading'), 120);
   try {
     if (!pub) {
-      // Members: reload every time, so a renewal (or expiry) shows up without signing out.
-      if (!state.me || isMember()) {
-        try { state.me = (await api('GET', '/api/me')).user; } catch { return go('#/login'); }
-      }
+      // Everything the app needs is fetched in parallel, and only when it's missing or old:
+      // profile (members: at most once a minute, so a renewal shows up), club settings (once), groups (every 5 min).
+      const stale = (t, ms) => Date.now() - t > ms;
+      const res = await Promise.allSettled([
+        !state.me || (isMember() && stale(meAt, 60e3)) ? api('GET', '/api/me').then((r) => { state.me = r.user; meAt = Date.now(); }) : null,
+        state.settings ? null : api('GET', '/api/settings').then((s) => { state.settings = s; document.title = s.app_name; }),
+        stale(catsAt, 300e3) ? api('GET', '/api/categories').then((c) => { state.categories = c; catsAt = Date.now(); }) : null,
+      ]);
+      if (!state.me) return go('#/login');
+      const failed = res.find((r) => r.status === 'rejected');
+      if (failed && !state.settings) throw failed.reason;
       // A temporary password (new account or reset by the head coach) must be replaced first.
       if (state.me.must_change && path !== '#/profile') return go('#/profile');
-      if (!state.settings) {
-        state.settings = await api('GET', '/api/settings');
-        document.title = state.settings.app_name;
-      }
-      state.categories = await api('GET', '/api/categories');
     }
+    if (my !== navSeq) return; // the user already tapped somewhere else
     renderNav(path);
     window.scrollTo(0, 0);
     await fn(q, ...m.slice(1));
-    if (!pub && isMember()) memberBanner(path);
+    if (!pub && isMember() && my === navSeq) memberBanner(path);
   } catch (e) {
-    app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><a href="#/">Back to start</a></div>`;
+    if (my === navSeq) app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><a href="#/">Back to start</a></div>`;
+  } finally {
+    clearTimeout(slow);
+    if (my === navSeq) document.body.classList.remove('loading');
   }
 }
+let navSeq = 0;
+let meAt = 0;
+let catsAt = 0;
 
 // Members whose membership has expired (or is about to) see a notice on every screen.
 function memberBanner(path) {

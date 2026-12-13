@@ -12,12 +12,26 @@
   <meta name="apple-mobile-web-app-title" content="Wicha Tennis">
   <link rel="stylesheet" href="/fonts/fonts.css">
   <link rel="stylesheet" href="/styles.css">
+  <!-- Load every module in parallel instead of one after another -->
+  <link rel="modulepreload" href="/js/main.js">
+  <link rel="modulepreload" href="/js/core.js">
+  <link rel="modulepreload" href="/js/views/agenda.js">
+  <link rel="modulepreload" href="/js/views/plans.js">
+  <link rel="modulepreload" href="/js/views/drills.js">
+  <link rel="modulepreload" href="/js/views/admin.js">
+  <link rel="modulepreload" href="/js/views/people.js">
+  <link rel="modulepreload" href="/js/views/account.js">
+  <link rel="modulepreload" href="/js/views/members.js">
+  <link rel="modulepreload" href="/js/views/feedback.js">
+  <link rel="modulepreload" href="/js/csv.js">
+  <link rel="modulepreload" href="/js/images.js">
 </head>
 <body>
   <header id="topbar" class="topbar hidden">
     <a href="#/" class="brand"><img src="/brand/double-logo-white.png" alt="Wicha Tennis · Coral Oaks"><span id="brand-name" class="sr-only"></span></a>
     <nav id="nav"></nav>
   </header>
+  <div id="loadbar" aria-hidden="true"></div>
   <main id="app"><p class="muted center">Loading…</p></main>
   <div id="toast" class="toast hidden" role="status"></div>
   <script type="module" src="/js/main.js"></script>

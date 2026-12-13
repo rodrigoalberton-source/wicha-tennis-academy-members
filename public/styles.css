@@ -335,3 +335,10 @@ button.link { background: none; border: 0; padding: .2rem 0; color: var(--royal)
 a.banner { display: block; text-decoration: none; }
 
 .video-open { display: inline-block; margin: .25rem 0 .5rem; color: var(--muted); }
+
+/* Navigation feedback: thin bar at the top + dimmed screen while the next one loads */
+#loadbar { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 1000; pointer-events: none; opacity: 0; transition: opacity .15s; }
+body.loading #loadbar { opacity: 1; background: linear-gradient(90deg, transparent, var(--sky), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: loadbar 1s linear infinite; }
+@keyframes loadbar { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+body.loading #app { opacity: .55; transition: opacity .2s .1s; }
+@media (prefers-reduced-motion: reduce) { body.loading #loadbar { animation: none; background: var(--sky); } }
