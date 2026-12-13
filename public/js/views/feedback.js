@@ -14,7 +14,7 @@ export async function viewFeedback() {
     <div class="stack">${items.map((c) => `
       <a class="card card-link comment ${c.kind === 'skipped' ? 'skipped' : ''} ${c.seen ? '' : 'unseen'}" href="#/plan/${c.plan_id}">
         <div class="row spread"><strong>${c.seen ? '' : '● '}${esc(c.user_name)}</strong><span class="muted small">${esc(when(c.created_at))}</span></div>
-        <p class="muted small">${TYPES[c.type]?.icon || ''} ${esc(c.title || c.category_name || TYPES[c.type]?.label || 'Class')} · ${esc(fmtDayShort(c.date))}${c.start_time ? ` · ${fmtTime(c.start_time)}` : ''}</p>
+        <p class="muted small">${esc(c.title || c.category_name || TYPES[c.type]?.label || 'Class')} · ${esc(fmtDayShort(c.date))}${c.start_time ? ` · ${fmtTime(c.start_time)}` : ''}</p>
         ${c.kind === 'skipped' ? `<p><span class="tag off">✕ Couldn’t do</span> ${esc(c.drill_title || 'a drill')}</p>` : c.drill_title ? `<p class="muted small">About: ${esc(c.drill_title)}</p>` : ''}
         ${c.body ? `<p class="pre">${esc(c.body)}</p>` : ''}
       </a>`).join('') || '<p class="muted">No feedback yet. Coaches can comment on any class you assign them.</p>'}</div>`;

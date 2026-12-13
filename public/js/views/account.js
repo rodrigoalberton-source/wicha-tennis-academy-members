@@ -40,7 +40,7 @@ export async function viewProfile() {
   const forced = !!me.must_change;
   const pwForm = `
     <form id="pf" class="card stack ${forced ? 'must' : ''}">
-      <h2>${forced ? '🔑 Choose your own password' : 'Change password'}</h2>
+      <h2>${forced ? 'Choose your own password' : 'Change password'}</h2>
       ${forced ? '<p>You signed in with a temporary password. Pick a new one to continue.</p>' : ''}
       <div><label>${forced ? 'Temporary password' : 'Current password'}</label><input type="password" name="current" autocomplete="current-password" required></div>
       <div><label>New password <span class="muted small">(at least 6 characters)</span></label><input type="password" name="next" autocomplete="new-password" minlength="6" required></div>
@@ -52,7 +52,7 @@ export async function viewProfile() {
     <div class="card"><p><strong>${esc(me.name)}</strong><br><span class="muted">${esc(me.username)} · ${isMember(me) ? 'Member' : ROLES[me.role]}</span></p>
       ${me.categories.length ? `<p>${catTags(me.categories)}</p>` : ''}</div>
     ${isMember(me) ? `<div class="card membership">
-      <h2>💳 My membership</h2>
+      <h2>My membership</h2>
       <p>${memberTag(me.membership)}</p>
       <dl class="kv">
         <dt>Plan</dt><dd>${esc(me.membership.plan || 'Membership')}</dd>
@@ -72,7 +72,7 @@ export async function viewProfile() {
     </form>
     ${pwForm}
     <div class="card">
-      <h2>📱 Install on your phone</h2>
+      <h2>Install on your phone</h2>
       ${ios ? '<p>In Safari, tap <strong>Share</strong> (the square with an arrow) → <strong>Add to Home Screen</strong>.</p>'
         : '<p>In Chrome, tap the <strong>⋮</strong> menu → <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>'}
       <p class="muted small">It shows up as an icon and opens full screen, like an app.</p>

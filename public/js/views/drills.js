@@ -41,7 +41,7 @@ export async function viewDrills(q) {
       ${isCoach() ? `<div class="row"><a class="btn secondary" href="#/drills/import">Import</a><a class="btn" href="#/drill/new${type ? `?type=${type}` : ''}">+ New</a></div>` : ''}</div>
     <div class="seg ${isMember() ? '' : 'seg-4'}">
       <a href="#/drills" class="${type ? '' : 'on'}">All</a>
-      ${Object.entries(TYPES).filter(([k]) => !(isMember() && k === 'academy')).map(([k, t]) => `<a href="#/drills?type=${k}" class="${type === k ? 'on' : ''}">${t.icon} ${t.label} <span class="n">${count(k)}</span></a>`).join('')}
+      ${Object.entries(TYPES).filter(([k]) => !(isMember() && k === 'academy')).map(([k, t]) => `<a href="#/drills?type=${k}" class="${type === k ? 'on' : ''}">${t.label} <span class="n">${count(k)}</span></a>`).join('')}
     </div>
     <div class="filters">
       <input id="q" type="search" placeholder="Search…" value="${esc(q.q || '')}">
@@ -64,7 +64,7 @@ export async function viewDrills(q) {
       && (!c || d.categories.includes(c)) && (!l || d.level === l || d.level === 'all')
       && (!fo || splitList(d.focus).includes(fo)) && (!pl || splitList(d.places).includes(pl)));
     $('#count').textContent = `${list.length} of ${plural(pool.length, type ? `${TYPES[type].label.toLowerCase()} drill` : 'drill')}`;
-    const icon = (d) => (splitList(d.types).includes('fitness') && !splitList(d.types).includes('academy') ? '💪' : '🎾');
+    const icon = (d) => (splitList(d.types).includes('fitness') && !splitList(d.types).includes('academy') ? 'F' : 'W');
     $('#list').innerHTML = list.map((d) => `
       <a class="card card-link drill-card" href="#/drill/${d.id}">
         ${d.thumb ? `<img class="thumb" src="${mediaUrl(d.thumb)}" alt="" loading="lazy">` : `<div class="thumb ph">${icon(d)}</div>`}
@@ -137,7 +137,7 @@ export async function viewDrillForm(id, q = {}) {
       <fieldset class="card fields"><legend>Photos & videos</legend>
         <div class="full"><label>Photos (diagrams, positions…)</label>
           <div id="imgs" class="img-edit"></div>
-          <label class="btn secondary file-btn">📷 Add photos<input type="file" id="file" accept="image/*" multiple hidden></label>
+          <label class="btn secondary file-btn">Add photos<input type="file" id="file" accept="image/*" multiple hidden></label>
           <span id="upl" class="muted small"></span></div>
         ${ta('videos', 'Video links (one per line)', 'YouTube, Instagram (reels), Vimeo, TikTok or Google Drive', 3)}
       </fieldset>
@@ -220,7 +220,7 @@ export function viewImport() {
       <p class="muted small">Photos are added afterwards by editing each drill from a phone or computer.</p>
     </div>
     <div class="card stack">
-      <label class="btn secondary file-btn">📄 Choose CSV file<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" hidden></label>
+      <label class="btn secondary file-btn">Choose CSV file<input type="file" id="file" accept=".csv,.tsv,.txt,text/csv" hidden></label>
       <div><label>…or paste the cells copied from the spreadsheet here (including the header row)</label><textarea id="paste" rows="5"></textarea></div>
       <div class="checks"><label><input type="checkbox" id="upd"> If a drill with the same name already exists, update it</label></div>
       <div id="preview"></div>
@@ -251,7 +251,7 @@ export function viewImport() {
     try {
       const r = await api('POST', '/api/drills/import', { drills: parsed, updateExisting: $('#upd').checked });
       state.categories = await api('GET', '/api/categories');
-      $('#preview').innerHTML = `<div class="note">✅ Created: <strong>${r.created}</strong> · Updated: <strong>${r.updated}</strong> · Skipped (already existed): <strong>${r.skipped}</strong>
+      $('#preview').innerHTML = `<div class="note">Created: <strong>${r.created}</strong> · Updated: <strong>${r.updated}</strong> · Skipped (already existed): <strong>${r.skipped}</strong>
         ${r.errors.length ? `<br><br>Problems:<br>${r.errors.map(esc).join('<br>')}` : ''}</div><p><a href="#/drills">Go to the library</a></p>`;
     } catch (e) { $('#err').textContent = e.message; $('#go').disabled = false; }
   });

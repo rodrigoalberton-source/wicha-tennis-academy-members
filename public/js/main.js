@@ -36,12 +36,21 @@ const routes = [
 
 // Menu: top bar on desktop, bottom tab bar on phones
 function navLinks() {
-  if (!isStaff()) return [['#/', '📅', 'Sessions'], ['#/drills', '🎾', 'Drills'], ['#/profile', '👤', 'Profile']];
-  const l = [['#/', '📅', 'Today'], ['#/week', '🗓️', 'Week'], ['#/drills', '🎾', 'Drills']];
-  if (isCoach()) l.push(['#/club', '⚙️', 'Club']);
-  l.push(['#/profile', '👤', 'Profile']);
+  if (!isStaff()) return [['#/', 'cal', 'Sessions'], ['#/drills', 'list', 'Drills'], ['#/profile', 'user', 'Profile']];
+  const l = [['#/', 'cal', 'Today'], ['#/week', 'week', 'Week'], ['#/drills', 'list', 'Drills']];
+  if (isCoach()) l.push(['#/club', 'club', 'Club']);
+  l.push(['#/profile', 'user', 'Profile']);
   return l;
 }
+// Thin line icons (same weight as the website's hamburger / arrows)
+const svg = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICONS = {
+  cal: svg('<rect x="3.5" y="5" width="17" height="15.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8 14h3"/>'),
+  week: svg('<rect x="3.5" y="5" width="17" height="15.5"/><path d="M3.5 9.5h17M8 3v4M16 3v4M8 13v4M12 13v4M16 13v4"/>'),
+  list: svg('<circle cx="12" cy="12" r="8.5"/><path d="M5.5 6.5c3 2.5 3 8.5 0 11M18.5 6.5c-3 2.5-3 8.5 0 11"/>'),
+  club: svg('<path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="8" cy="17" r="1.6"/>'),
+  user: svg('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20.5c1.2-4 4-5.8 7.5-5.8s6.3 1.8 7.5 5.8"/>'),
+};
 function section(path) {
   if (/^#\/(drill|drills)/.test(path)) return '#/drills';
   if (/^#\/(club|users?|groups|memberships|feedback)/.test(path)) return '#/club';
@@ -57,7 +66,7 @@ function renderNav(path) {
   document.getElementById('brand-name').textContent = state.settings?.app_name || '';
   const cur = section(path);
   document.getElementById('nav').innerHTML = navLinks().map(([h, i, t]) =>
-    `<a href="${h}" class="${cur === h ? 'active' : ''}"><span class="ni">${i}</span><span>${esc(t)}</span></a>`).join('');
+    `<a href="${h}" class="${cur === h ? 'active' : ''}"><span class="ni">${ICONS[i]}</span><span>${esc(t)}</span></a>`).join('');
 }
 
 async function route() {

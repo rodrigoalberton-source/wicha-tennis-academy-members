@@ -4,7 +4,7 @@ import { $, app, esc, api, go, toast, isCoach, isMember, memberStatus, memberTag
 
 const INCLUDES = Object.entries(TYPES).filter(([k]) => k !== 'academy');
 const includesChecks = (sel) => INCLUDES.map(([k, t]) =>
-  `<label class="inline"><input type="checkbox" name="includes" value="${k}" ${sel.includes(k) ? 'checked' : ''}> ${t.icon} ${t.label}</label>`).join('');
+  `<label class="inline"><input type="checkbox" name="includes" value="${k}" ${sel.includes(k) ? 'checked' : ''}> ${t.label}</label>`).join('');
 const planBody = (f) => ({
   name: f.name.value, price: f.price.value, months: f.months.value, description: f.description.value,
   includes: [...f.querySelectorAll('input[name="includes"]:checked')].map((i) => i.value),

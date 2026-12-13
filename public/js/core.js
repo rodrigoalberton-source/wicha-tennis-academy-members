@@ -11,20 +11,20 @@ export const LEVELS = { all: 'All levels', beginner: 'Beginner', intermediate: '
 export const ROLES = { coach: 'Head coach', subcoach: 'Coach', student: 'Member' };
 // Training types (classes and drills). Keep in sync with TYPES / FOCUS / PLACES in src/util.js.
 export const TYPES = {
-  academy: { label: 'Academy', icon: '🎾', hint: 'Group classes' },
-  private: { label: 'Private', icon: '👤', hint: 'Private lessons' },
-  fitness: { label: 'Fitness', icon: '💪', hint: 'Gym & conditioning' },
+  academy: { label: 'Academy', icon: '', hint: 'Group classes' },
+  private: { label: 'Private', icon: '', hint: 'Private lessons' },
+  fitness: { label: 'Fitness', icon: '', hint: 'Gym & conditioning' },
 };
 export const FOCUS = { speed: 'Speed', agility: 'Agility', power: 'Power', strength: 'Strength', endurance: 'Endurance', footwork: 'Footwork', core: 'Core', mobility: 'Mobility', recovery: 'Recovery', technique: 'Technique', tactics: 'Tactics' };
 export const PLACES = { court: 'Court', gym: 'Gym', outdoor: 'Outdoor', home: 'Home' };
 export const splitList = (s) => String(s || '').split(',').filter(Boolean);
-export const typeTag = (t) => (TYPES[t] ? `<span class="tag type-${t}">${TYPES[t].icon} ${TYPES[t].label}</span>` : '');
+export const typeTag = (t) => (TYPES[t] ? `<span class="tag type-${t}">${TYPES[t].label}</span>` : '');
 export const typeTags = (list) => splitList(list).map(typeTag).join('');
 export const listTags = (list, labels, cls = '') => splitList(list).map((k) => `<span class="tag ${cls}">${esc(labels[k] || k)}</span>`).join('');
 // Checkbox chips for a fixed set of values; `selected` is a comma list or an array.
 export const valueChecks = (name, labels, selected = []) => {
   const sel = Array.isArray(selected) ? selected : splitList(selected);
-  return `<div class="checks">${Object.entries(labels).map(([k, v]) => `<label><input type="checkbox" name="${name}" value="${k}" ${sel.includes(k) ? 'checked' : ''}> ${esc(typeof v === 'string' ? v : `${v.icon} ${v.label}`)}</label>`).join('')}</div>`;
+  return `<div class="checks">${Object.entries(labels).map(([k, v]) => `<label><input type="checkbox" name="${name}" value="${k}" ${sel.includes(k) ? 'checked' : ''}> ${esc(typeof v === 'string' ? v : v.label)}</label>`).join('')}</div>`;
 };
 // Who a class is for, and its display title: group name, else the players, else the type.
 export const classWho = (p) => p.category_name || p.player_names || (p.players || []).map((x) => x.name).join(', ') || TYPES[p.type]?.label || '';

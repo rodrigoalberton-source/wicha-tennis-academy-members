@@ -43,7 +43,7 @@ function credentialsHtml(u, password, title) {
         <dt>Password</dt><dd><strong class="pw">${esc(password)}</strong></dd>
       </dl>
       <div class="share-row">
-        <button type="button" id="copy">📋 Copy</button>
+        <button type="button" id="copy">Copy</button>
         ${u.phone ? `<a class="btn secondary" href="https://wa.me/${waNumber(u.phone)}?text=${enc}" target="_blank" rel="noopener">WhatsApp</a>
           <a class="btn secondary" href="sms:${u.phone.replace(/[^\d+]/g, '')}?&body=${enc}">Text</a>` : ''}
         ${u.email ? `<a class="btn secondary" href="mailto:${esc(u.email)}?subject=${encodeURIComponent('Your login')}&body=${enc}">Email</a>` : ''}
@@ -107,14 +107,14 @@ export async function viewUser(id, q = {}) {
         <p class="muted">${esc(roleLabel(u))}${u.active ? '' : ' · <span class="tag off">inactive</span>'}</p></div>
     </div>
     ${u.phone || u.email ? `<div class="contact-row">
-      ${u.phone ? `<a class="btn secondary" href="${telHref(u.phone)}">📞 Call</a>
-        <a class="btn secondary" href="https://wa.me/${waNumber(u.phone)}" target="_blank" rel="noopener">💬 WhatsApp</a>
-        <a class="btn secondary" href="sms:${u.phone.replace(/[^\d+]/g, '')}">✉️ Text</a>` : ''}
-      ${u.email ? `<a class="btn secondary" href="mailto:${esc(u.email)}">📧 Email</a>` : ''}
+      ${u.phone ? `<a class="btn secondary" href="${telHref(u.phone)}">Call</a>
+        <a class="btn secondary" href="https://wa.me/${waNumber(u.phone)}" target="_blank" rel="noopener">WhatsApp</a>
+        <a class="btn secondary" href="sms:${u.phone.replace(/[^\d+]/g, '')}">Text</a>` : ''}
+      ${u.email ? `<a class="btn secondary" href="mailto:${esc(u.email)}">Email</a>` : ''}
     </div>` : ''}
     <div id="creds-wrap"></div>
     ${isMember(u) ? `<div class="card membership">
-      <div class="row spread"><h2>💳 Membership</h2>${memberTag(u)}</div>
+      <div class="row spread"><h2>Membership</h2>${memberTag(u)}</div>
       <dl class="kv">
         <dt>Plan</dt><dd>${esc(u.membership_plan || '—')}</dd>
         <dt>Includes</dt><dd>${typeTags(u.membership.types.join(','))}</dd>
@@ -136,9 +136,9 @@ export async function viewUser(id, q = {}) {
       </dl>
     </div>
     <div class="stack">
-      <a class="btn big" href="#/user/${u.id}/edit">✏️ Edit details</a>
+      <a class="btn big" href="#/user/${u.id}/edit">Edit details</a>
       ${me ? '<a class="btn secondary big" href="#/profile">Change my password (Profile)</a>'
-        : '<button type="button" class="secondary big" id="reset">🔑 Reset password</button>'}
+        : '<button type="button" class="secondary big" id="reset">Reset password</button>'}
     </div>`;
   if (q.created) {
     const pw = sessionStorage.getItem('newpw');

@@ -20,10 +20,10 @@ export async function viewPlan(id) {
     <h1>${esc(classTitle(p))}</h1>
     <div class="card plan-head type-${p.type}">
       <p>${typeTag(p.type)}</p>
-      <p>📅 <strong>${esc(fmtDay(p.date))}</strong>${p.start_time ? ` · 🕐 ${timeRange(p)}` : ''}</p>
-      <p>${p.court_name ? `🎾 ${esc(p.court_name)}` : ''}${p.location ? `${p.court_name ? ' · ' : ''}📍 ${esc(p.location)}` : ''}${(p.court_name || p.location) && p.category_name ? ' · ' : ''}${p.category_name ? `<span class="tag">${esc(p.category_name)}</span>` : ''}</p>
-      ${p.players.length ? `<p>🙋 ${p.players.map((x) => esc(x.name)).join(', ')}</p>` : ''}
-      ${p.coach_name ? `<p>👤 Coach: ${esc(p.coach_name)}</p>` : ''}
+      <p class="ph-when"><strong>${esc(fmtDay(p.date))}</strong>${p.start_time ? ` · ${timeRange(p)}` : ''}</p>
+      <p>${p.court_name ? esc(p.court_name) : ''}${p.location ? `${p.court_name ? ' · ' : ''}${esc(p.location)}` : ''}${(p.court_name || p.location) && p.category_name ? ' · ' : ''}${p.category_name ? `<span class="tag">${esc(p.category_name)}</span>` : ''}</p>
+      ${p.players.length ? `<p><span class="k">Players</span> ${p.players.map((x) => esc(x.name)).join(', ')}</p>` : ''}
+      ${p.coach_name ? `<p><span class="k">Coach</span> ${esc(p.coach_name)}</p>` : ''}
       ${total ? `<p class="total">${plural(p.drills.length, 'drill')} · ${total} min</p>` : ''}
     </div>
     ${p.notes ? `<div class="note">${esc(p.notes)}</div>` : ''}
@@ -37,7 +37,7 @@ export async function viewPlan(id) {
         ${d.notes ? `<div class="note small">${esc(d.notes)}</div>` : ''}</a>
         ${isStaff() && !isCoach() && !skipped.has(d.drill_id) ? `<button type="button" class="link small skipbtn" data-skip="${d.drill_id}">✕ Couldn’t do it</button>` : ''}
       </li>`).join('')}</ol>` : '<p class="muted">This class has no drills yet.</p>'}
-    ${p.comments ? `<h2>💬 Feedback</h2>
+    ${p.comments ? `<h2>Feedback</h2>
       <div class="stack" id="comments">${p.comments.map((c) => `
         <div class="card comment ${c.kind === 'skipped' ? 'skipped' : ''} ${c.user_id === state.me.id ? 'mine' : ''}">
           <div class="row spread"><strong>${esc(c.user_name)}</strong><span class="muted small">${esc(when(c.created_at))}</span></div>
@@ -109,7 +109,7 @@ export async function viewPlanForm(id, q) {
     <a href="${id ? `#/plan/${id}` : '#/'}" class="back">‹ Cancel</a>
     <h1>${id ? 'Edit class' : 'New class'}</h1>
     <form id="f" class="stack">
-      <div class="seg type-seg" id="tseg">${Object.entries(TYPES).map(([k, t]) => `<button type="button" data-type="${k}" class="${type === k ? 'on' : ''}">${t.icon} ${t.label}<small>${t.hint}</small></button>`).join('')}</div>
+      <div class="seg type-seg" id="tseg">${Object.entries(TYPES).map(([k, t]) => `<button type="button" data-type="${k}" class="${type === k ? 'on' : ''}">${t.label}<small>${t.hint}</small></button>`).join('')}</div>
       <fieldset class="card fields"><legend>When & where</legend>
         <div class="full"><label>Date</label><input type="date" name="date" value="${esc(plan.date)}"></div>
         <div><label>From</label><input type="time" name="start_time" value="${esc(plan.start_time || '')}" step="300"></div>
@@ -130,7 +130,7 @@ export async function viewPlanForm(id, q) {
         <div id="sel"></div>
         <h3>Add drills</h3>
         <div class="filters three-col"><input id="pq" type="search" placeholder="Search drills…">
-          <select id="ptype"><option value="">All types</option>${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${t.icon} ${t.label}</option>`).join('')}</select>
+          <select id="ptype"><option value="">All types</option>${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${k === type ? 'selected' : ''}>${t.label}</option>`).join('')}</select>
           <select id="pgrp">${catOptions(plan.category_id, 'All groups')}</select></div>
         <div class="picker" id="picker"></div>
         ${drills.length ? '' : '<p class="muted small">No drills yet. <a href="#/drill/new">Add the first one</a></p>'}
@@ -173,7 +173,7 @@ export async function viewPlanForm(id, q) {
     const coach = form.coach_id.value && overl.find((p) => String(p.coach_id) === form.coach_id.value);
     if (coach) conflicts.push(`<strong>${esc(coach.coach_name)}</strong> already has a class ${esc(timeRange(coach))}${coach.court_name ? ` on ${esc(coach.court_name)}` : ''} (${esc(classTitle(coach))}).`);
     const box = $('#busy');
-    box.innerHTML = conflicts.length ? `⚠️ ${conflicts.join('<br>⚠️ ')}<br><span class="small">You can still save, or pick another court, coach or time.</span>` : '';
+    box.innerHTML = conflicts.length ? `${conflicts.join('<br>')}<br><span class="small">You can still save, or pick another court, coach or time.</span>` : '';
     box.classList.toggle('hidden', !conflicts.length);
   }
   for (const n of ['date', 'start_time', 'end_time', 'court_id', 'coach_id']) {
@@ -413,7 +413,7 @@ export async function viewPractice(id) {
     }
     $('#prev').addEventListener('click', () => { if (idx > 0) { idx--; render(); } });
     $('#next').addEventListener('click', () => {
-      if (idx < p.drills.length - 1) { idx++; render(); } else { localStorage.removeItem(key); toast('Practice complete! 🎾'); go(`#/plan/${p.id}`); }
+      if (idx < p.drills.length - 1) { idx++; render(); } else { localStorage.removeItem(key); toast('Practice complete!'); go(`#/plan/${p.id}`); }
     });
   }
   render();

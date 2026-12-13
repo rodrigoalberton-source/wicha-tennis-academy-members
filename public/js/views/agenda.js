@@ -19,7 +19,7 @@ const planCard = (p) => `
     ${commentBadge(p)}
   </a>`;
 // 💬 on classes with coach feedback (highlighted while the head coach hasn't read it)
-const commentBadge = (p) => (p.comment_count ? `<span class="cbadge ${p.unseen_count && isCoach() ? 'new' : ''}" title="Coach feedback">💬 ${p.comment_count}</span>` : '');
+const commentBadge = (p) => (p.comment_count ? `<span class="cbadge ${p.unseen_count && isCoach() ? 'new' : ''}" title="Coach feedback">${p.comment_count} ${p.comment_count === 1 ? 'note' : 'notes'}</span>` : '');
 
 // ---------- TODAY / day by court ----------
 export async function viewDay(q) {
@@ -54,13 +54,13 @@ export async function viewDay(q) {
         <a href="${link({ view: 'list' })}" class="${view === 'list' ? 'on' : ''}">List</a>
       </div>
       <div class="row">
-        ${isCoach() ? `<a href="${link({ mine: mine ? '0' : '1' })}" class="chip ${mine ? 'on' : ''}">${mine ? '✓ ' : ''}My classes</a>` : ''}
+        ${isCoach() ? `<a href="${link({ mine: mine ? '0' : '1' })}" class="chip ${mine ? 'on' : ''}">My classes</a>` : ''}
         ${date !== today() ? `<a class="chip" href="${link({ date: today() })}">Today</a>` : ''}
       </div>
     </div>
     <div class="type-chips">
       <a href="${link({ type: '' })}" class="chip ${type ? '' : 'on'}">All</a>
-      ${Object.entries(TYPES).map(([k, t]) => `<a href="${link({ type: k })}" class="chip t-${k} ${type === k ? 'on' : ''}">${t.icon} ${t.label}</a>`).join('')}
+      ${Object.entries(TYPES).map(([k, t]) => `<a href="${link({ type: k })}" class="chip t-${k} ${type === k ? 'on' : ''}">${t.label}</a>`).join('')}
     </div>
     ${isCoach() ? '<div id="fbnote"></div>' : '<p class="muted small">Your classes, prepared by the head coach. Open one to see the drills or leave feedback.</p>'}
     <p class="muted small">${esc(s.club_name)} · ${plural(courts.length, 'court')} · ${fmtTime(s.day_start)} to ${fmtTime(s.day_end)}</p>
@@ -69,7 +69,7 @@ export async function viewDay(q) {
   if (isCoach()) {
     api('GET', '/api/feedback').then((fb) => {
       const el = $('#fbnote');
-      if (el && fb.unseen) el.innerHTML = `<a class="card banner warn card-link" href="#/feedback">💬 <strong>${plural(fb.unseen, 'new comment')}</strong> from your coaches ›</a>`;
+      if (el && fb.unseen) el.innerHTML = `<a class="card banner warn card-link" href="#/feedback"><strong>${plural(fb.unseen, 'new comment')}</strong> from your coaches ›</a>`;
     }).catch(() => {});
   }
   $('#pick').addEventListener('change', (e) => e.target.value && go(link({ date: e.target.value })));
@@ -106,8 +106,8 @@ export async function viewDay(q) {
         const r1 = Math.max(0, Math.floor((toMin(p.start_time) - start) / slot)) + 2;
         const r2 = Math.min(nSlots, Math.ceil((toMin(p.end_time) - start) / slot)) + 2;
         return `<a class="gp t-${p.type} ${p.coach_id === state.me.id ? 'mine' : ''}" href="#/plan/${p.id}" data-r="${r1}" data-r2="${Math.max(r2, r1 + 1)}" data-c="${ci}">
-          <strong>${p.type !== 'academy' ? TYPES[p.type].icon + ' ' : ''}${esc(classTitle(p))}</strong><span>${timeRangeShort(p)}</span>
-          <span>${esc(p.coach_name || 'no coach')}${p.comment_count ? ` · 💬${p.comment_count}` : ''}</span></a>`;
+          <strong>${esc(classTitle(p))}</strong><span>${timeRangeShort(p)}</span>
+          <span>${esc(p.coach_name || 'no coach')}${p.comment_count ? ` · ${p.comment_count} notes` : ''}</span></a>`;
       }).join('')}
     </div></div>
     ${unplaced.length ? `<h2>Gym & other (no court or time)</h2>${unplaced.map(planCard).join('')}` : ''}`;
@@ -152,10 +152,10 @@ export async function viewWeek(q) {
     </div>
     ${isStaff() ? `<div class="type-chips">
       <a href="${link(start, { type: '' })}" class="chip ${type ? '' : 'on'}">All</a>
-      ${Object.entries(TYPES).map(([k, t]) => `<a href="${link(start, { type: k })}" class="chip t-${k} ${type === k ? 'on' : ''}">${t.icon} ${t.label}</a>`).join('')}
+      ${Object.entries(TYPES).map(([k, t]) => `<a href="${link(start, { type: k })}" class="chip t-${k} ${type === k ? 'on' : ''}">${t.label}</a>`).join('')}
     </div>` : ''}
     ${isStaff() ? `<div class="row toolbar"><select id="grp">${catOptions(group, 'All groups')}</select>
-      ${isCoach() ? `<a href="${link(start, { mine: !mine })}" class="chip ${mine ? 'on' : ''}">${mine ? '✓ ' : ''}My classes</a>` : ''}</div>` : ''}
+      ${isCoach() ? `<a href="${link(start, { mine: !mine })}" class="chip ${mine ? 'on' : ''}">My classes</a>` : ''}</div>` : ''}
     ${!days.includes(t) ? `<p><a href="${link(new Date())}">Go to this week</a></p>` : ''}
     ${days.map((d) => {
       const list = plans.filter((p) => p.date === d);

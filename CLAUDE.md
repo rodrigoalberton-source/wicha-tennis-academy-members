@@ -115,9 +115,11 @@ focus (speed, agility, power…) and where (court, gym, outdoor, home). Members 
 - `plans` = class (type [academy|private|fitness], date, start_time, end_time, court_id, coach_id, category_id [optional], location, title, notes, created_by) · `plan_players` (players named in private/fitness classes) · `plan_drills` (order, plus minutes/sets/reps/notes that override the drill's)
 
 ## Branding
-Matches wichatennisacademy.com: CSS variables in `public/styles.css` (`--ink #0a1433`, `--navy #111f4d`, `--royal #2e469e`, `--sky #02befe`, `--bg #f7f4ee` ivory, `--stone #ece6db`),
-fonts Montserrat (body, uppercase letter-spaced labels and buttons) + Cormorant Garamond (all headings, class titles; `<em>` = italic royal accent, sky on dark), self-hosted in `public/fonts/` (no third-party requests), logos in `public/brand/` copied from the website.
-Website look: square corners (`--radius: 0`), buttons uppercase .2em tracking (ink default, `.big` sky/ink like the site's `.btn-solid`), underline-only inputs, `.eyebrow` with a line before, dark sign-in screen (`body.login-page`). Theme block is at the end of styles.css.
+Same look and feel as wichatennisacademy.com (values taken from the site's CSS, `_astro/Base.*.css`): **dark navy app** (`--ink #0a1433` background with a soft royal glow,
+`--deep #070e26` tab bar), white text, `--soft`/`--muted` for secondary copy, hairline borders (`--line` = white 12%), square corners, **no emojis** (thin SVG line icons in the tab bar, colored dots for class types).
+Type: Montserrat 14.5px body; Cormorant Garamond 500 for every heading, class/drill/person names, times and big numbers; `<em>` in a heading = italic sky accent.
+Labels, tags, chips and buttons: 10–11.5px uppercase, .2em letter-spacing. Buttons: primary = sky with navy text (site `.btn-solid`), `.secondary` = white outline (site `.btn-ghost`).
+Inputs are underline-only. Type colors on navy: academy `#8ea2ea`, private sky, fitness `#4fd1a5`. Fonts self-hosted in `public/fonts/`, logos in `public/brand/`.
 Planned URL: `members.wichatennisacademy.com` (Render), linked from the website's header/footer.
 
 ## Open questions for the owner
