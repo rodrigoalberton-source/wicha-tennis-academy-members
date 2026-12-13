@@ -1,6 +1,7 @@
 // Router and app startup (single-page app with hash routes like #/drills).
 import { app, esc, api, go, state, isStaff, isCoach, isMember, memberStatus, runCleanup, bindVideos } from './core.js';
 import { viewMemberships } from './views/members.js';
+import { viewFeedback } from './views/feedback.js';
 import { viewDay, viewWeek, viewUpcoming } from './views/agenda.js';
 import { viewPlan, viewPlanForm, viewPractice } from './views/plans.js';
 import { viewDrills, viewDrill, viewDrillForm, viewImport } from './views/drills.js';
@@ -29,6 +30,7 @@ const routes = [
   [/^#\/user\/(\d+)$/, (q, id) => viewUser(Number(id), q)],
   [/^#\/groups$/, viewGroups],
   [/^#\/memberships$/, viewMemberships],
+  [/^#\/feedback$/, viewFeedback],
   [/^#\/profile$/, viewProfile],
 ];
 
@@ -42,7 +44,7 @@ function navLinks() {
 }
 function section(path) {
   if (/^#\/(drill|drills)/.test(path)) return '#/drills';
-  if (/^#\/(club|users?|groups|memberships)/.test(path)) return '#/club';
+  if (/^#\/(club|users?|groups|memberships|feedback)/.test(path)) return '#/club';
   if (path === '#/week') return '#/week';
   if (path === '#/profile') return '#/profile';
   return '#/';

@@ -1,9 +1,11 @@
 // Classes: view, create/edit, and "practice mode" to follow along on court from a phone.
 import {
-  $, app, esc, api, go, toast, state, isStaff, LEVELS, catOptions, options, iso, parseISO, addDays, today, fmtDay,
+  $, app, esc, api, go, toast, state, isStaff, isCoach, LEVELS, catOptions, options, iso, parseISO, addDays, today, fmtDay,
   toMin, fromMin, timeRange, dosage, fmtClock, onLeave, plural, TYPES, typeTag, splitList, classTitle,
 } from '../core.js';
 import { drillDetailHtml } from './drills.js';
+
+const when = (s) => new Date(s.replace(' ', 'T') + 'Z').toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 // Effective values for a drill inside a class (class overrides → drill defaults)
 const eff = (d) => ({ minutes: d.minutes ?? d.duration_min, sets: d.sets ?? d.drill_sets, reps: d.reps || d.drill_reps, rest_sec: d.rest_sec });
@@ -12,6 +14,7 @@ const eff = (d) => ({ minutes: d.minutes ?? d.duration_min, sets: d.sets ?? d.dr
 export async function viewPlan(id) {
   const p = await api('GET', `/api/plans/${id}`);
   const total = p.drills.reduce((s, d) => s + (eff(d).minutes || 0), 0);
+  const skipped = new Set((p.comments || []).filter((c) => c.kind === 'skipped').map((c) => c.drill_id));
   app.innerHTML = `
     <a href="${isStaff() ? `#/?date=${p.date}` : '#/'}" class="back">‹ Schedule</a>
     <h1>${esc(classTitle(p))}</h1>
@@ -30,14 +33,44 @@ export async function viewPlan(id) {
       <li class="card"><a class="card-link" href="#/drill/${d.drill_id}">
         <div class="row spread"><strong>${esc(d.title)}</strong><span class="muted small">${eff(d).minutes ? eff(d).minutes + ' min' : ''}</span></div>
         <div class="small">${dosage({ ...eff(d), minutes: null })}</div>
+        ${skipped.has(d.drill_id) ? '<span class="tag off">✕ Couldn’t be done</span>' : ''}
         ${d.notes ? `<div class="note small">${esc(d.notes)}</div>` : ''}</a>
+        ${isStaff() && !isCoach() && !skipped.has(d.drill_id) ? `<button type="button" class="link small skipbtn" data-skip="${d.drill_id}">✕ Couldn’t do it</button>` : ''}
       </li>`).join('')}</ol>` : '<p class="muted">This class has no drills yet.</p>'}
+    ${p.comments ? `<h2>💬 Feedback</h2>
+      <div class="stack" id="comments">${p.comments.map((c) => `
+        <div class="card comment ${c.kind === 'skipped' ? 'skipped' : ''} ${c.user_id === state.me.id ? 'mine' : ''}">
+          <div class="row spread"><strong>${esc(c.user_name)}</strong><span class="muted small">${esc(when(c.created_at))}</span></div>
+          ${c.kind === 'skipped' ? `<p><span class="tag off">✕ Couldn’t do</span> ${esc(c.drill_title || 'a drill')}</p>` : c.drill_title ? `<p class="muted small">About: ${esc(c.drill_title)}</p>` : ''}
+          ${c.body ? `<p class="pre">${esc(c.body)}</p>` : ''}
+          ${c.user_id === state.me.id || isCoach() ? `<button type="button" class="link small" data-delc="${c.id}">Delete</button>` : ''}
+        </div>`).join('') || `<p class="muted small">${isCoach() ? 'No feedback from the coach yet.' : 'Something didn’t go as planned? Tell the head coach here.'}</p>`}</div>
+      <form id="cf" class="card stack">
+        <textarea name="body" rows="2" placeholder="${isCoach() ? 'Reply to the coach…' : 'e.g. Court was wet, we skipped the serve drill'}"></textarea>
+        ${p.drills.length ? `<select name="drill_id"><option value="">About the whole class</option>${p.drills.map((d) => `<option value="${d.drill_id}">${esc(d.title)}</option>`).join('')}</select>` : ''}
+        <button type="submit">Send</button>
+      </form>` : ''}
     ${p.can_edit ? `<div class="row actions">
       <a class="btn" href="#/plan/${p.id}/edit">Edit</a>
       <button class="secondary" id="dup">Duplicate</button>
       <button class="danger" id="del">Delete</button></div>` : ''}
-    ${isStaff() && !p.can_edit ? '<p class="actions"><button class="secondary" id="dup">Duplicate</button></p>' : ''}
-    ${isStaff() ? `<p class="muted small">Created by ${esc(p.created_by_name || '—')}</p>` : ''}`;
+    ${isCoach() ? `<p class="muted small">Created by ${esc(p.created_by_name || '—')}</p>` : ''}`;
+  const reload = () => viewPlan(id);
+  app.querySelectorAll('[data-skip]').forEach((b) => b.addEventListener('click', async () => {
+    const note = prompt('Couldn’t do this drill. Why? (optional)', '');
+    if (note === null) return;
+    try { await api('POST', `/api/plans/${p.id}/comments`, { kind: 'skipped', drill_id: Number(b.dataset.skip), body: note }); toast('Sent to the head coach'); reload(); } catch (e) { toast(e.message, true); }
+  }));
+  $('#cf')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target;
+    try { await api('POST', `/api/plans/${p.id}/comments`, { body: f.body.value, drill_id: f.drill_id?.value || null }); toast(isCoach() ? 'Sent' : 'Sent to the head coach'); reload(); } catch (err) { toast(err.message, true); }
+  });
+  $('#comments')?.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-delc]'); if (!b) return;
+    if (!confirm('Delete this comment?')) return;
+    try { await api('DELETE', `/api/comments/${b.dataset.delc}`); reload(); } catch (err) { toast(err.message, true); }
+  });
   $('#dup')?.addEventListener('click', async () => {
     const date = prompt('Copy to which date? (YYYY-MM-DD)\nSame court, time and coach.', iso(addDays(parseISO(p.date), 7)));
     if (!date) return;
@@ -51,7 +84,7 @@ export async function viewPlan(id) {
 
 // ---------- Create / edit class ----------
 export async function viewPlanForm(id, q) {
-  if (!isStaff()) return go('#/');
+  if (!isCoach()) return go('#/'); // only the head coach plans classes
   const s = state.settings;
   const slot = s.slot_minutes;
   const [plan, drills, coaches, students] = await Promise.all([

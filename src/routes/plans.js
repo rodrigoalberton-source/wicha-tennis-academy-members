@@ -2,7 +2,7 @@
 const express = require('express');
 const { db, tx } = require('../db');
 const { HttpError, wrap, str, intOrNull, ids, isDate, isTime, isStaff, TYPES } = require('../util');
-const { requireAuth, requireStaff } = require('../auth');
+const { requireAuth, requireStaff, requireRole } = require('../auth');
 const { planVisibility } = require('../access');
 
 const router = express.Router();
@@ -33,8 +33,12 @@ function readPlan(id) {
   return p;
 }
 
-// The head coach can edit everything; a staff coach only classes they created or are assigned to.
-const canEdit = (user, plan) => user.role === 'coach' || plan.created_by === user.id || plan.coach_id === user.id;
+// Only the head coach plans: coaches see the classes assigned to them and can leave feedback.
+const headOnly = requireRole('coach');
+const COMMENT_SELECT = `SELECT pc.id, pc.plan_id, pc.drill_id, pc.user_id, pc.kind, pc.body, pc.seen, pc.created_at,
+    u.name AS user_name, d.title AS drill_title
+  FROM plan_comments pc JOIN users u ON u.id = pc.user_id LEFT JOIN drills d ON d.id = pc.drill_id`;
+const UNSEEN = `(SELECT COUNT(*) FROM plan_comments pc WHERE pc.plan_id = p.id AND pc.seen = 0 AND pc.user_id != ?)`;
 
 router.get('/plans', requireAuth, wrap((req) => {
   const q = req.query;
@@ -46,30 +50,67 @@ router.get('/plans', requireAuth, wrap((req) => {
   if (q.court) { where.push('p.court_id = ?'); params.push(Number(q.court)); }
   if (TYPES.includes(q.type)) { where.push('p.type = ?'); params.push(q.type); }
   if (q.coach) { where.push('p.coach_id = ?'); params.push(q.coach === 'me' ? req.user.id : Number(q.coach)); }
-  if (!isStaff(req.user)) {
+  if (req.user.role !== 'coach') {
     const v = planVisibility(req.user); // see src/access.js
     where.push(v.sql);
     params.push(...v.params);
   }
-  return db.prepare(`SELECT p.id, p.type, p.date, p.start_time, p.end_time, p.title, p.category_id, p.court_id, p.coach_id, p.created_by,
+  const staff = isStaff(req.user);
+  return db.prepare(`SELECT ${staff ? `(SELECT COUNT(*) FROM plan_comments pc WHERE pc.plan_id = p.id) AS comment_count, ${UNSEEN} AS unseen_count,` : ''} p.id, p.type, p.date, p.start_time, p.end_time, p.title, p.category_id, p.court_id, p.coach_id, p.created_by,
       p.location, c.name AS category_name, ct.name AS court_name, co.name AS coach_name, ${PLAYER_NAMES} AS player_names,
       (SELECT COUNT(*) FROM plan_drills WHERE plan_id = p.id) AS drill_count,
       (SELECT COALESCE(SUM(COALESCE(pd.minutes, d.duration_min, 0)),0) FROM plan_drills pd JOIN drills d ON d.id = pd.drill_id WHERE pd.plan_id = p.id) AS total_min
     FROM plans p LEFT JOIN categories c ON c.id = p.category_id
     LEFT JOIN courts ct ON ct.id = p.court_id LEFT JOIN users co ON co.id = p.coach_id
     ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-    ORDER BY p.date, COALESCE(p.start_time, '99'), ct.position, c.name, p.id`).all(...params);
+    ORDER BY p.date, COALESCE(p.start_time, '99'), ct.position, c.name, p.id`).all(...(staff ? [req.user.id] : []), ...params);
 }));
 
 router.get('/plans/:id', requireAuth, wrap((req) => {
   const p = readPlan(Number(req.params.id));
-  const v = isStaff(req.user) ? null : planVisibility(req.user);
-  if (!p || (v && !db.prepare(`SELECT 1 FROM plans p WHERE p.id = ? AND ${v.sql}`).get(p.id, ...v.params))) {
-    throw new HttpError(404, 'Class not found');
+  if (!p || !canSee(req.user, p.id)) throw new HttpError(404, 'Class not found');
+  p.can_edit = req.user.role === 'coach';
+  if (isStaff(req.user)) {
+    p.comments = db.prepare(`${COMMENT_SELECT} WHERE pc.plan_id = ? ORDER BY pc.id`).all(p.id);
+    // the head coach opening the class marks the coaches' feedback as read
+    if (req.user.role === 'coach') db.prepare('UPDATE plan_comments SET seen = 1 WHERE plan_id = ? AND user_id != ?').run(p.id, req.user.id);
   }
-  p.can_edit = isStaff(req.user) && canEdit(req.user, p);
   return p;
 }));
+
+function canSee(user, planId) {
+  const v = planVisibility(user);
+  return !!db.prepare(`SELECT 1 FROM plans p WHERE p.id = ? AND ${v.sql}`).get(planId, ...v.params);
+}
+
+// ---------- Feedback from coaches ----------
+router.post('/plans/:id/comments', requireStaff, wrap((req) => {
+  const id = Number(req.params.id);
+  if (!canSee(req.user, id)) throw new HttpError(404, 'Class not found');
+  const kind = req.body.kind === 'skipped' ? 'skipped' : 'note';
+  const body = str(req.body.body, 2000);
+  const drill = req.body.drill_id ? Number(req.body.drill_id) : null;
+  if (drill && !db.prepare('SELECT 1 FROM plan_drills WHERE plan_id = ? AND drill_id = ?').get(id, drill)) throw new HttpError(400, 'That drill isn’t in this class');
+  if (kind === 'skipped' && !drill) throw new HttpError(400, 'Pick the drill that couldn’t be done');
+  if (!body && kind === 'note') throw new HttpError(400, 'Write a comment');
+  const cid = Number(db.prepare('INSERT INTO plan_comments (plan_id, drill_id, user_id, kind, body, seen) VALUES (?,?,?,?,?,?)')
+    .run(id, drill, req.user.id, kind, body, req.user.role === 'coach' ? 1 : 0).lastInsertRowid);
+  return db.prepare(`${COMMENT_SELECT} WHERE pc.id = ?`).get(cid);
+}));
+router.delete('/comments/:id', requireStaff, wrap((req) => {
+  const c = db.prepare('SELECT * FROM plan_comments WHERE id = ?').get(Number(req.params.id));
+  if (!c) return { ok: true };
+  if (c.user_id !== req.user.id && req.user.role !== 'coach') throw new HttpError(403, 'You can only delete your own comments');
+  db.prepare('DELETE FROM plan_comments WHERE id = ?').run(c.id);
+  return { ok: true };
+}));
+// Head coach: latest feedback from the coaches, unread first.
+router.get('/feedback', headOnly, wrap((req) => ({
+  unseen: db.prepare('SELECT COUNT(*) AS n FROM plan_comments WHERE seen = 0 AND user_id != ?').get(req.user.id).n,
+  items: db.prepare(`${COMMENT_SELECT.replace('FROM plan_comments pc', ', p.date, p.start_time, p.title, p.type, co.name AS coach_name, cat.name AS category_name FROM plan_comments pc')}
+      JOIN plans p ON p.id = pc.plan_id LEFT JOIN users co ON co.id = p.coach_id LEFT JOIN categories cat ON cat.id = p.category_id
+    WHERE pc.user_id != ? ORDER BY pc.seen, pc.id DESC LIMIT 100`).all(req.user.id),
+})));
 
 // Makes sure the court and the coach are free at that time.
 function checkConflicts(id, { date, start_time, end_time, court_id, coach_id }) {
@@ -91,7 +132,6 @@ function savePlan(req, id) {
   if (id) {
     const existing = db.prepare('SELECT * FROM plans WHERE id = ?').get(id);
     if (!existing) throw new HttpError(404, 'Class not found');
-    if (!canEdit(req.user, existing)) throw new HttpError(403, 'You can only edit your own classes');
   }
   const v = {
     type: TYPES.includes(b.type) ? b.type : 'academy',
@@ -142,11 +182,11 @@ function savePlan(req, id) {
   });
 }
 
-router.post('/plans', requireStaff, wrap((req) => savePlan(req, null)));
-router.put('/plans/:id', requireStaff, wrap((req) => savePlan(req, Number(req.params.id))));
+router.post('/plans', headOnly, wrap((req) => savePlan(req, null)));
+router.put('/plans/:id', headOnly, wrap((req) => savePlan(req, Number(req.params.id))));
 
 // Duplicate to another date (optionally another court/time/coach/group)
-router.post('/plans/:id/duplicate', requireStaff, wrap((req) => {
+router.post('/plans/:id/duplicate', headOnly, wrap((req) => {
   const p = readPlan(Number(req.params.id));
   if (!p) throw new HttpError(404, 'Class not found');
   const pick = (k) => (req.body[k] !== undefined ? req.body[k] : p[k]);
@@ -159,16 +199,15 @@ router.post('/plans/:id/duplicate', requireStaff, wrap((req) => {
   return savePlan(req, null);
 }));
 
-router.delete('/plans/:id', requireStaff, wrap((req) => {
+router.delete('/plans/:id', headOnly, wrap((req) => {
   const p = db.prepare('SELECT * FROM plans WHERE id = ?').get(Number(req.params.id));
   if (!p) return { ok: true };
-  if (!canEdit(req.user, p)) throw new HttpError(403, 'You can only delete your own classes');
   db.prepare('DELETE FROM plans WHERE id = ?').run(p.id);
   return { ok: true };
 }));
 
 // Players to pick for private lessons / fitness sessions.
-router.get('/students', requireStaff, wrap(() => db.prepare(`SELECT u.id, u.name, u.username, u.player_type,
+router.get('/students', headOnly, wrap(() => db.prepare(`SELECT u.id, u.name, u.username, u.player_type,
     (SELECT GROUP_CONCAT(category_id) FROM user_categories WHERE user_id = u.id) AS cats
   FROM users u WHERE u.role = 'student' AND u.active = 1 ORDER BY u.name`).all()
   .map((u) => ({ ...u, categories: u.cats ? u.cats.split(',').map(Number) : [], cats: undefined }))));

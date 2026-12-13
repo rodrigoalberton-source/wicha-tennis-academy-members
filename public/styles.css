@@ -322,3 +322,14 @@ form.must { border: 2px solid var(--sky); }
 .membership h2 { margin: 0; }
 #memfs { border: 1px solid var(--line); border-radius: 12px; padding: .75rem; }
 #memfs legend { font-weight: 600; padding: 0 .3rem; }
+
+/* Coach feedback */
+.cbadge { align-self: center; font-size: .8rem; padding: .1rem .45rem; border-radius: 99px; background: var(--stone); color: var(--text); white-space: nowrap; }
+.cbadge.new { background: #fdf6c7; color: #6b5800; font-weight: 700; }
+.comment p { margin: .35rem 0; }
+.comment.skipped { border-left: 4px solid var(--danger); }
+.comment.unseen { border-left: 4px solid #c9a400; }
+.comment.mine { background: #fbfaf7; }
+.steps li .skipbtn { margin: .1rem 0 0 .2rem; }
+button.link { background: none; border: 0; padding: .2rem 0; color: var(--royal); text-decoration: underline; min-height: 0; font-weight: 500; }
+a.banner { display: block; text-decoration: none; }

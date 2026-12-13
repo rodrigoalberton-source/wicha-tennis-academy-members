@@ -108,6 +108,10 @@ tx(() => {
   plan(1, '07:00', '07:45', null, 5, null, 'Mark – conditioning', '', [[7, 10], [8, 12], [10, 10]], { type: 'fitness', location: 'Gym', players: [member] });
   plan(0, '18:00', '18:45', null, 5, null, 'Members – conditioning', '', [[7, 10], [9, 8], [10, 10]], { type: 'fitness', location: 'Gym', players: [player, sofia] });
   plan(1, '18:00', '18:45', null, 5, 2, 'Juniors – agility', '', [[3, 8], [7, 10], [9, 8]], { type: 'fitness', location: 'Court side' });
+  // a coach's feedback on a class (shows up in Club → Feedback)
+  db.prepare(`INSERT INTO plan_comments (plan_id, drill_id, user_id, kind, body)
+    SELECT p.id, (SELECT drill_id FROM plan_drills WHERE plan_id = p.id ORDER BY position DESC LIMIT 1), p.coach_id, 'skipped', 'Ran out of time: the court opened 15 min late.'
+    FROM plans p WHERE p.title = 'Net play & volleys'`).run();
 });
 
 console.log('Sample data loaded.');

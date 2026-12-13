@@ -27,8 +27,11 @@ function memberAccess(userId) {
 
 const typeList = (types) => types.map((t) => `'${t}'`).join(',') || "''";
 
-// SQL condition on `plans p` + params.
+// SQL condition on `plans p` + params. The head coach sees everything (callers skip the filter);
+// a coach sees the classes the head coach assigned to them.
 function planVisibility(user) {
+  if (user.role === 'coach') return { sql: '1', params: [] };
+  if (user.role === 'subcoach') return { sql: 'p.coach_id = ?', params: [user.id] };
   const m = memberAccess(user.id);
   if (!m.member || !m.active) return { sql: '0', params: [] };
   return {
@@ -37,8 +40,9 @@ function planVisibility(user) {
   };
 }
 
-// SQL condition on `drills d` + params.
+// SQL condition on `drills d` + params. Staff can read the whole library (only the head coach edits it).
 function drillVisibility(user) {
+  if (user.role === 'coach' || user.role === 'subcoach') return { sql: '1', params: [] };
   const m = memberAccess(user.id);
   if (!m.member || !m.active) return { sql: '0', params: [] };
   const pv = planVisibility(user);

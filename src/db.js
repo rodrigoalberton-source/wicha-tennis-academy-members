@@ -175,6 +175,20 @@ const migrations = [
     UPDATE users SET player_type = 'member' WHERE role = 'student';
     DELETE FROM user_categories WHERE user_id IN (SELECT id FROM users WHERE role = 'student');
   `),
+  // v6: coaches don't plan anything (the head coach prepares every class); they can leave feedback on a class or one of its drills.
+  () => db.exec(`
+    CREATE TABLE plan_comments (
+      id         INTEGER PRIMARY KEY,
+      plan_id    INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+      drill_id   INTEGER REFERENCES drills(id) ON DELETE SET NULL,   -- optional: which drill it's about
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind       TEXT NOT NULL DEFAULT 'note' CHECK (kind IN ('note','skipped')),   -- skipped = "couldn't do this drill"
+      body       TEXT NOT NULL DEFAULT '',
+      seen       INTEGER NOT NULL DEFAULT 0,                          -- read by the head coach
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX plan_comments_plan ON plan_comments(plan_id);
+  `),
 ];
 
 function migrate() {

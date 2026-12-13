@@ -38,7 +38,7 @@ export async function viewDrills(q) {
   const count = (t) => drills.filter((d) => splitList(d.types).includes(t)).length;
   app.innerHTML = `
     <div class="row spread"><h1>Drills</h1>
-      ${isStaff() ? `<div class="row">${isCoach() ? '<a class="btn secondary" href="#/drills/import">Import</a>' : ''}<a class="btn" href="#/drill/new${type ? `?type=${type}` : ''}">+ New</a></div>` : ''}</div>
+      ${isCoach() ? `<div class="row"><a class="btn secondary" href="#/drills/import">Import</a><a class="btn" href="#/drill/new${type ? `?type=${type}` : ''}">+ New</a></div>` : ''}</div>
     <div class="seg ${isMember() ? '' : 'seg-4'}">
       <a href="#/drills" class="${type ? '' : 'on'}">All</a>
       ${Object.entries(TYPES).filter(([k]) => !(isMember() && k === 'academy')).map(([k, t]) => `<a href="#/drills?type=${k}" class="${type === k ? 'on' : ''}">${t.icon} ${t.label} <span class="n">${count(k)}</span></a>`).join('')}
@@ -88,7 +88,7 @@ export async function viewDrill(id) {
     <p>${typeTags(d.types)}<span class="tag level">${esc(LEVELS[d.level] || d.level)}</span>${catTags(d.categories)}</p>
     ${d.focus || d.places ? `<p class="small">${d.focus ? `<strong>Focus:</strong> ${listTags(d.focus, FOCUS, 'focus')}` : ''} ${d.places ? `<strong>Where:</strong> ${listTags(d.places, PLACES, 'place')}` : ''}</p>` : ''}
     <div class="drill-detail">${drillDetailHtml(d)}</div>
-    ${isStaff() ? `<div class="row actions"><a class="btn" href="#/drill/${d.id}/edit">Edit</a>${isCoach() ? '<button class="danger" id="del">Delete</button>' : ''}</div>` : ''}`;
+    ${isCoach() ? `<div class="row actions"><a class="btn" href="#/drill/${d.id}/edit">Edit</a><button class="danger" id="del">Delete</button></div>` : ''}`;
   $('#del')?.addEventListener('click', async () => {
     if (!confirm('Delete this drill? It will also be removed from any classes that use it.')) return;
     await api('DELETE', `/api/drills/${d.id}`); toast('Drill deleted'); go('#/drills');
@@ -96,7 +96,7 @@ export async function viewDrill(id) {
 }
 
 export async function viewDrillForm(id, q = {}) {
-  if (!isStaff()) return go('#/drills');
+  if (!isCoach()) return go('#/drills');
   const d = id ? await api('GET', `/api/drills/${id}`) : { level: 'all', categories: [], images: [], types: TYPES[q.type] ? q.type : 'academy', focus: '', places: '' };
   const images = d.images.map((i) => ({ filename: i.filename, caption: i.caption }));
   const val = (k) => esc(d[k] ?? '');

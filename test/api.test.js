@@ -119,7 +119,8 @@ test('people: contacts, reset password, must change, my profile', async () => {
 });
 
 test('drills: create, all fields and visibility', async () => {
-  const r = await sub.post('/api/drills', {
+  assert.equal((await sub.post('/api/drills', { title: 'x' })).status, 403); // only the head coach writes drills
+  const r = await coach.post('/api/drills', {
     title: 'Crosscourt rally', level: 'intermediate', sets: 3, reps: '20 shots', rest_sec: 60, duration_min: 12,
     steps: 'Step 1\nStep 2', keys: 'Key', videos: 'https://www.instagram.com/reel/ABC123/', categories: [ids.juv],
   });
@@ -139,11 +140,13 @@ test('drills: create, all fields and visibility', async () => {
 
 test('photos: only valid images', async () => {
   const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-  const up = await sub.post('/api/uploads', { data: `data:image/png;base64,${png}` });
+  assert.equal((await sub.post('/api/uploads', { data: `data:image/png;base64,${png}` })).status, 403);
+  const up = await coach.post('/api/uploads', { data: `data:image/png;base64,${png}` });
   assert.equal(up.status, 200);
-  assert.equal((await sub.post('/api/uploads', { data: `data:image/png;base64,${Buffer.from('hello').toString('base64')}` })).status, 400);
+  assert.equal((await coach.post('/api/uploads', { data: `data:image/png;base64,${Buffer.from('hello').toString('base64')}` })).status, 400);
   const d = (await sub.get(`/api/drills/${ids.drillJuv}`)).body;
-  assert.equal((await sub.put(`/api/drills/${ids.drillJuv}`, { ...d, images: [{ filename: up.body.filename, caption: 'Diagram' }] })).status, 200);
+  assert.equal((await sub.put(`/api/drills/${ids.drillJuv}`, d)).status, 403);
+  assert.equal((await coach.put(`/api/drills/${ids.drillJuv}`, { ...d, images: [{ filename: up.body.filename, caption: 'Diagram' }] })).status, 200);
   assert.equal((await sub2.get(`/api/drills/${ids.drillJuv}`)).body.images[0].caption, 'Diagram');
   const res = await fetch(`${base}/media/${up.body.filename}`);
   assert.equal(res.status, 401); // photos are not visible without a session
@@ -151,7 +154,8 @@ test('photos: only valid images', async () => {
 
 test('classes: courts, times and overlaps', async () => {
   const base = { date: '2030-01-07', category_id: ids.juv, drills: [{ drill_id: ids.drillJuv, minutes: 10, sets: 2 }] };
-  const a = await sub.post('/api/plans', { ...base, start_time: '17:00', end_time: '18:00', court_id: ids.court1, coach_id: ids.sub });
+  assert.equal((await sub.post('/api/plans', { ...base, court_id: ids.court1, coach_id: ids.sub })).status, 403); // only the head coach plans
+  const a = await coach.post('/api/plans', { ...base, start_time: '17:00', end_time: '18:00', court_id: ids.court1, coach_id: ids.sub });
   assert.equal(a.status, 200);
   ids.planA = a.body.id;
   // same court, overlapping time → conflict
@@ -166,19 +170,29 @@ test('classes: courts, times and overlaps', async () => {
 });
 
 test('classes: who can see and who can edit', async () => {
-  const p = (await sub2.get(`/api/plans/${ids.planA}`)).body;
+  // the assigned coach sees the class; other coaches don't
+  const p = (await sub.get(`/api/plans/${ids.planA}`)).body;
   assert.equal(p.court_name, 'Court 1');
   assert.equal(p.drills[0].sets, 2);
+  assert.equal(p.can_edit, false);
+  assert.equal((await sub2.get(`/api/plans/${ids.planA}`)).status, 404);
+  assert.ok((await sub2.get('/api/plans?from=2030-01-01&to=2030-01-31')).body.every((x) => x.coach_id === ids.sub2));
+  assert.ok((await sub.get('/api/plans?from=2030-01-01&to=2030-01-31')).body.some((x) => x.id === ids.planA));
+  // coaches can still read the whole drill library
+  assert.equal((await sub2.get(`/api/drills/${ids.drillComp}`)).status, 200);
   // members never see academy classes
   assert.equal((await student.get(`/api/plans/${ids.planA}`)).status, 404);
   assert.deepEqual((await student.get('/api/plans?from=2030-01-01&to=2030-01-31')).body, []);
-  // another coach can't edit someone else's class
+  // coaches can't edit or delete, not even their own classes
+  assert.equal((await sub.put(`/api/plans/${ids.planA}`, { date: '2030-01-08', category_id: ids.juv })).status, 403);
+  assert.equal((await sub.del(`/api/plans/${ids.planA}`)).status, 403);
   assert.equal((await sub2.put(`/api/plans/${ids.planA}`, { date: '2030-01-08', category_id: ids.juv })).status, 403);
   assert.equal((await sub2.del(`/api/plans/${ids.planA}`)).status, 403);
   // "my classes" filter
   assert.ok((await sub.get('/api/plans?coach=me')).body.every((x) => x.coach_id === ids.sub));
   // duplicating to another date keeps court and time
-  const dup = await sub.post(`/api/plans/${ids.planA}/duplicate`, { date: '2030-01-14' });
+  assert.equal((await sub.post(`/api/plans/${ids.planA}/duplicate`, { date: '2030-01-14' })).status, 403);
+  const dup = await coach.post(`/api/plans/${ids.planA}/duplicate`, { date: '2030-01-14' });
   assert.equal(dup.body.court_id, ids.court1);
   assert.equal(dup.body.start_time, '17:00');
 });
@@ -193,7 +207,7 @@ test('training types: academy, private lessons, fitness', async () => {
   const p2 = (await coach.post('/api/users', { username: 'solo', name: 'Solo Player', role: 'student', password: 'secreta1', mustChange: false })).body.id;
   const solo = client(); await solo.login('solo', 'secreta1');
   const drill = (await coach.post('/api/drills', { title: 'Shadow footwork', types: ['private', 'fitness', 'bogus'], focus: 'footwork,agility', places: ['court', 'home'] })).body.id;
-  const priv = await sub.post('/api/plans', { type: 'private', date: '2030-02-02', start_time: '07:00', end_time: '08:00', court_id: ids.court2, coach_id: ids.sub, players: [p2], drills: [{ drill_id: drill }] });
+  const priv = await coach.post('/api/plans', { type: 'private', date: '2030-02-02', start_time: '07:00', end_time: '08:00', court_id: ids.court2, coach_id: ids.sub, players: [p2], drills: [{ drill_id: drill }] });
   assert.equal(priv.status, 200);
   assert.equal(priv.body.type, 'private');
   assert.equal(priv.body.category_id, null);
@@ -219,10 +233,11 @@ test('training types: academy, private lessons, fitness', async () => {
   assert.equal(d.focus, 'footwork,agility');
   assert.ok((await coach.get('/api/drills?type=fitness&place=home')).body.some((x) => x.id === drill));
   assert.ok(!(await coach.get('/api/drills?type=academy')).body.some((x) => x.id === drill));
-  assert.ok((await sub.get('/api/students')).body.some((x) => x.id === p2));
+  assert.ok((await coach.get('/api/students')).body.some((x) => x.id === p2));
+  assert.equal((await sub.get('/api/students')).status, 403);
   assert.equal((await solo.get('/api/students')).status, 403);
   // duplicating a private lesson keeps its players
-  const dup = await sub.post(`/api/plans/${priv.body.id}/duplicate`, { date: '2030-02-09' });
+  const dup = await coach.post(`/api/plans/${priv.body.id}/duplicate`, { date: '2030-02-09' });
   assert.deepEqual(dup.body.players.map((x) => x.id), [p2]);
 });
 
@@ -296,6 +311,36 @@ test('memberships: members only see private lessons and fitness while active', a
   assert.equal((await mem.get(`/api/plans/${acad.id}`)).status, 404);
   // deleting a plan keeps the members
   assert.equal((await coach.del(`/api/membership-plans/${plan.body.id}`)).status, 200);
+});
+
+test('coach feedback on classes', async () => {
+  const plan = (await sub.get(`/api/plans/${ids.planA}`)).body;
+  const drillId = plan.drills[0].drill_id;
+  // a note, and a drill that couldn't be done
+  assert.equal((await sub.post(`/api/plans/${ids.planA}/comments`, { body: '' })).status, 400);
+  assert.equal((await sub.post(`/api/plans/${ids.planA}/comments`, { kind: 'skipped' })).status, 400); // needs the drill
+  assert.equal((await sub.post(`/api/plans/${ids.planA}/comments`, { kind: 'skipped', drill_id: ids.drillComp })).status, 400); // not in the class
+  const c1 = await sub.post(`/api/plans/${ids.planA}/comments`, { body: 'Court was wet, started 15 min late' });
+  assert.equal(c1.status, 200);
+  const c2 = await sub.post(`/api/plans/${ids.planA}/comments`, { kind: 'skipped', drill_id: drillId, body: 'Not enough balls' });
+  assert.equal(c2.body.drill_title, plan.drills[0].title);
+  // other coaches and members can't comment or read
+  assert.equal((await sub2.post(`/api/plans/${ids.planA}/comments`, { body: 'x' })).status, 404);
+  assert.equal((await student.post(`/api/plans/${ids.planA}/comments`, { body: 'x' })).status, 403);
+  // the head coach sees it as unread, then reading the class marks it read
+  const fb = (await coach.get('/api/feedback')).body;
+  assert.equal(fb.unseen, 2);
+  assert.equal(fb.items[0].plan_id, ids.planA);
+  assert.equal((await coach.get('/api/plans?from=2030-01-07&to=2030-01-07')).body.find((x) => x.id === ids.planA).unseen_count, 2);
+  const seen = (await coach.get(`/api/plans/${ids.planA}`)).body;
+  assert.equal(seen.comments.length, 2);
+  assert.equal((await coach.get('/api/feedback')).body.unseen, 0);
+  assert.equal((await sub.get('/api/feedback')).status, 403);
+  // the head coach can answer; coaches delete only their own
+  const reply = await coach.post(`/api/plans/${ids.planA}/comments`, { body: 'OK, we repeat it Thursday' });
+  assert.equal((await sub.del(`/api/comments/${reply.body.id}`)).status, 403);
+  assert.equal((await sub.del(`/api/comments/${c1.body.id}`)).status, 200);
+  assert.equal((await sub.get(`/api/plans/${ids.planA}`)).body.comments.length, 2);
 });
 
 test('spreadsheet import', async () => {

@@ -202,7 +202,7 @@ export async function viewUserForm(id, q = {}) {
       <div class="row full"><button type="submit" class="big">${isNew ? 'Create account' : 'Save'}</button>
         ${isNew || me ? '' : '<button type="button" class="danger" id="udel">Delete</button>'}</div>
     </form>
-    <p class="muted small"><strong>Head coach</strong>: everything. <strong>Coach</strong>: adds drills and creates/edits their own classes. <strong>Member</strong>: trains outside the academy with a paid membership; only sees their private lessons, fitness sessions and the fitness library.</p>`;
+    <p class="muted small"><strong>Head coach</strong>: everything. <strong>Coach</strong>: sees the classes you prepare for them and can leave feedback (can’t create or edit anything). <strong>Member</strong>: trains outside the academy with a paid membership; only sees their private lessons, fitness sessions and the fitness library.</p>`;
   const f = $('#uf');
   const syncGroups = () => {
     const member = f.role.value === 'student';

@@ -91,7 +91,7 @@ function saveImages(drillId, list) {
   }
 }
 
-router.post('/drills', requireStaff, wrap((req) => tx(() => {
+router.post('/drills', requireRole('coach'), wrap((req) => tx(() => {
   const v = drillValues(req.body);
   const id = Number(db.prepare(`INSERT INTO drills (${COLS.join(',')}, created_by) VALUES (${COLS.map(() => '?').join(',')}, ?)`)
     .run(...COLS.map((c) => v[c]), req.user.id).lastInsertRowid);
@@ -100,7 +100,7 @@ router.post('/drills', requireStaff, wrap((req) => tx(() => {
   return { id };
 })));
 
-router.put('/drills/:id', requireStaff, wrap((req) => tx(() => {
+router.put('/drills/:id', requireRole('coach'), wrap((req) => tx(() => {
   const id = Number(req.params.id);
   const v = drillValues(req.body);
   const r = db.prepare(`UPDATE drills SET ${COLS.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
@@ -121,7 +121,7 @@ router.delete('/drills/:id', requireRole('coach'), wrap((req) => tx(() => {
 // ---------- Photo upload ----------
 // The browser resizes the photo first (see public/js/images.js) and sends it as a data URL in JSON.
 const MAGIC = [['jpg', [0xff, 0xd8, 0xff]], ['png', [0x89, 0x50, 0x4e, 0x47]], ['webp', [0x52, 0x49, 0x46, 0x46]]];
-router.post('/uploads', requireStaff, wrap((req) => {
+router.post('/uploads', requireRole('coach'), wrap((req) => {
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body.data || ''));
   if (!m) throw new HttpError(400, 'Unsupported image format (use JPG, PNG or WebP)');
   const buf = Buffer.from(m[2], 'base64');

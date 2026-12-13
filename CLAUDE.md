@@ -6,8 +6,11 @@ Claude reads this file automatically when it opens the project. It explains what
 Members area for **Wicha Tennis Academy** (website: https://www.wichatennisacademy.com — Astro site on Vercel, separate repo). Head coach: Cesar Wicha.
 Used by the head coach, ~6 coaches and outside members at **Coral Oaks Tennis Club**, Pinecrest, Miami (12 Har-Tru clay courts; the academy uses 6). **Everything is in English** (US), designed **mobile-first**: coaches and members use it from their phones on court.
 
-- The **head coach** (role `coach`) loads drills (photos, videos, steps, sets, reps, rest…), creates users, groups and courts.
-- **Coaches** (role `subcoach` in the code, shown as "Coach") add drills and create/edit their own classes (court + time + group + list of drills).
+- The **head coach** (role `coach`) does **all the planning**: loads drills (photos, videos, steps, sets, reps, rest…), prepares every class
+  for every coach (court + time + group/members + list of drills), creates users, groups and courts.
+- **Coaches** (role `subcoach` in the code, shown as "Coach") **don't create or edit anything** (owner's decision). They see the classes the
+  head coach assigned to them (`coach_id`), can read the drill library, run practice mode, and leave **feedback** on a class
+  (a comment, or "couldn't do this drill"). The head coach reads it in Club → Feedback (unread banner on Today) and can reply.
 - **Members** (role `student` in the code, shown as "Member") train **outside the academy** with a paid membership. They only see their
   private lessons, fitness sessions and the fitness library, and follow along on their phone ("practice mode": one drill per screen,
   countdown timer, set counter, rest timer, screen kept awake).
@@ -77,6 +80,11 @@ focus (speed, agility, power…) and where (court, gym, outdoor, home). Members 
 - Head coach: Club → **Memberships** (plans, active/expiring/expired), People → **Members** tab, member profile → **Renew**
   (`POST /api/users/:id/renew`, extends by the plan's months). Payments aren't handled yet (price is display only).
 
+## Coach feedback
+- `plan_comments` (plan, optional drill, author, kind note|skipped, body, seen). `POST /api/plans/:id/comments` (head coach or the class's coach),
+  `DELETE /api/comments/:id` (author or head coach), `GET /api/feedback` (head coach). Opening a class as head coach marks its comments read.
+  Class lists return `comment_count` / `unseen_count` to staff. Members never see comments.
+
 ## Accounts and passwords
 - Club → **People** (head coach only): Coaches and Members tabs with search; each profile has Call / WhatsApp / Text / Email buttons,
   username, contact details, groups, last sign-in and private notes.
@@ -99,6 +107,7 @@ focus (speed, agility, power…) and where (court, gym, outdoor, home). Members 
 - `membership_plans` (name, includes, price [text], months, description, active)
 - `categories` (= groups) · `courts` (name, position, active) · `settings` (app_name, club_name, day_start, day_end, slot_minutes)
 - `drills` (title, objective, level [all|beginner|intermediate|advanced|competition], duration_min, sets, reps, rest_sec, players, materials, setup, steps, keys, errors, variations, videos — long text fields are "one line = one item"; types, focus, places — comma lists, values in TYPES/FOCUS/PLACES of src/util.js and public/js/core.js) · `drill_categories` · `drill_images`
+- `plan_comments` (plan_id, drill_id, user_id, kind [note|skipped], body, seen, created_at)
 - `plans` = class (type [academy|private|fitness], date, start_time, end_time, court_id, coach_id, category_id [required for academy, empty for private], location, title, notes, created_by) · `plan_players` (players named in private/fitness classes) · `plan_drills` (order, plus minutes/sets/reps/notes that override the drill's)
 
 ## Branding
