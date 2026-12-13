@@ -25,7 +25,12 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['html'], maxAge: '1h' }));
+// no-cache = phones re-check every file (cheap 304 thanks to the ETag), so a new deploy shows up right away.
+// Fonts and logos never change, so those can be cached.
+app.use(express.static(path.join(__dirname, '..', 'public'), {
+  extensions: ['html'],
+  setHeaders: (res, file) => res.set('Cache-Control', /[\\/](fonts|brand)[\\/]/.test(file) ? 'public, max-age=604800' : 'no-cache'),
+}));
 
 // ---------- API ----------
 const api = express.Router();
