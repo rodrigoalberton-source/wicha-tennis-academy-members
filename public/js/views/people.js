@@ -177,7 +177,7 @@ export async function viewUserForm(id, q = {}) {
   const me = !isNew && u.id === state.me.id;
   app.innerHTML = `
     <a href="${isNew ? '#/users' : `#/user/${u.id}`}" class="back">‹ ${isNew ? 'Users' : esc(u.name)}</a>
-    <h1>${isNew ? 'New person' : 'Edit details'}</h1>
+    <h1>${isNew ? 'New user' : 'Edit details'}</h1>
     <form id="uf" class="card fields">
       <div class="full"><label>Full name</label><input name="name" value="${esc(u.name)}" required autocomplete="off"></div>
       <div><label>Role</label><select name="role" ${me ? 'disabled' : ''}>${Object.entries(ROLES).map(([k, v]) => `<option value="${k}" ${u.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
