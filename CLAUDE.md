@@ -96,15 +96,15 @@ focus (speed, agility, power…) and where (court, gym, outdoor, home). Members 
 ## Rules for changes
 1. **Database**: never edit a migration that has already run in production. Append a new function to the `migrations` array in `src/db.js` (`ALTER TABLE …`). They run automatically on startup (`PRAGMA user_version`).
 2. **Permissions** are ALWAYS enforced on the server (views only hide buttons). For a new route use `requireAuth` / `requireStaff` / `requireRole('coach')` and, if it returns data to players, filter with `src/access.js` as `plans.js`/`drills.js` do. Add a test.
-8. **Speed**: `index.html` is rebuilt at startup with `?v=<hash>` on every JS/CSS file (import map for the ES modules, its hash is in the CSP)
-   and versioned files are cached for a year. New JS files under `public/js/` are picked up automatically; add a `modulepreload` line in
-   `public/index.html` for them. The router fetches profile/settings/groups in parallel and caches them (groups 5 min); don't add
-   sequential API calls before a screen renders.
 3. **Security**: the CSP forbids inline `<script>`, `onclick=""` and `style=""` in HTML. Use `addEventListener` and, for dynamic styles, `el.style.x = …` from JS. Always escape data with `esc()` when building HTML.
 4. **Writes to /api** must be `Content-Type: application/json` (CSRF protection). `api()` in core.js already does this.
 5. **Event listeners**: `#app` is never replaced; attach listeners to elements the view creates, not to `app` or `document` (except the global ones in main.js). Release timers/wake lock with `onLeave(fn)`.
 6. **Copy** in English, short and clear, meant to be read on court. Big buttons, nothing that needs a mouse.
 7. Supported videos: YouTube, Instagram (reels), Vimeo, TikTok, Google Drive. To add one: `videoEmbed()` in core.js + `FRAME_SRC` in src/app.js.
+8. **Speed**: `index.html` is rebuilt at startup with `?v=<hash>` on every JS/CSS file (import map for the ES modules, its hash is in the CSP)
+   and versioned files are cached for a year. New JS files under `public/js/` are picked up automatically; add a `modulepreload` line in
+   `public/index.html` for them. The router fetches profile/settings/groups in parallel and caches them (groups 5 min); don't add
+   sequential API calls before a screen renders.
 
 ## Data model (summary)
 - `users` (role: coach | subcoach | student, player_type [always member for students], membership_plan_id/start/end, active, phone, email, notes [head coach only], must_change_password, last_login_at) · `user_categories`
