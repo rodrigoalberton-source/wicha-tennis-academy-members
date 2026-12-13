@@ -333,3 +333,5 @@ form.must { border: 2px solid var(--sky); }
 .steps li .skipbtn { margin: .1rem 0 0 .2rem; }
 button.link { background: none; border: 0; padding: .2rem 0; color: var(--royal); text-decoration: underline; min-height: 0; font-weight: 500; }
 a.banner { display: block; text-decoration: none; }
+
+.video-open { display: inline-block; margin: .25rem 0 .5rem; color: var(--muted); }

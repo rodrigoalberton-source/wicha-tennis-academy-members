@@ -15,7 +15,7 @@ const FRAME_SRC = ['https://www.youtube-nocookie.com', 'https://www.youtube.com'
   'https://www.instagram.com', 'https://www.tiktok.com', 'https://drive.google.com'];
 app.use((req, res, next) => {
   res.set('X-Content-Type-Options', 'nosniff');
-  res.set('Referrer-Policy', 'same-origin');
+  res.set('Referrer-Policy', 'strict-origin-when-cross-origin'); // other sites only see our origin; YouTube embeds need it
   res.set('Content-Security-Policy', [
     "default-src 'self'", "img-src 'self' data: blob:", "style-src 'self'", "script-src 'self'",
     `frame-src ${FRAME_SRC.join(' ')}`,

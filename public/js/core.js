@@ -146,7 +146,8 @@ export function videosHtml(videos) {
   return `<div class="videos">${list.map((url, i) => {
     const e = videoEmbed(url);
     return e
-      ? `<div class="video-slot" data-src="${esc(e.src)}" data-vertical="${e.vertical ? 1 : ''}"><button type="button" class="secondary video-load">▶ Watch video${n(i)} (${e.label})</button></div>`
+      ? `<div class="video-wrap"><div class="video-slot" data-src="${esc(e.src)}" data-vertical="${e.vertical ? 1 : ''}"><button type="button" class="secondary video-load">▶ Watch video${n(i)} (${e.label})</button></div>
+         <a class="small video-open" href="${esc(url)}" target="_blank" rel="noopener">Not playing? Open in ${e.label} ↗</a></div>`
       : `<a class="btn secondary" href="${esc(url)}" target="_blank" rel="noopener">▶ Open video${n(i)}</a>`;
   }).join('')}</div>`;
 }
@@ -157,7 +158,8 @@ export function bindVideos() {
     if (!b) return;
     const slot = b.closest('.video-slot');
     slot.className = 'video' + (slot.dataset.vertical ? ' vertical' : '');
-    slot.innerHTML = `<iframe src="${esc(slot.dataset.src)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen loading="lazy" title="Video"></iframe>`;
+    // YouTube refuses to play embeds that don't say which site they're on (error 153), so send our origin (only the origin).
+    slot.innerHTML = `<iframe src="${esc(slot.dataset.src)}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin" title="Video"></iframe>`;
   });
 }
 
