@@ -1,6 +1,6 @@
-// Base de datos SQLite (node:sqlite, incluido en Node >= 22.13: sin dependencias nativas).
-// El esquema se maneja con MIGRACIONES numeradas: para cambiar la base, agregá una
-// función nueva al final de `migrations` (nunca edites una que ya corrió en producción).
+// SQLite database (node:sqlite, built into Node >= 22.13: no native dependencies).
+// The schema is managed with numbered MIGRATIONS: to change the database, append a new
+// function to the end of `migrations` (never edit one that already ran in production).
 const { DatabaseSync } = require('node:sqlite');
 const crypto = require('node:crypto');
 const path = require('node:path');
@@ -16,7 +16,7 @@ const db = new DatabaseSync(DB_PATH);
 db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
 
 const migrations = [
-  // v1: esquema inicial
+  // v1: initial schema
   () => db.exec(`
     CREATE TABLE users (
       id            INTEGER PRIMARY KEY,
@@ -56,19 +56,19 @@ const migrations = [
       id           INTEGER PRIMARY KEY,
       title        TEXT NOT NULL,
       objective    TEXT NOT NULL DEFAULT '',
-      level        TEXT NOT NULL DEFAULT 'todos',
-      duration_min INTEGER,            -- duración sugerida total
-      sets         INTEGER,            -- series
-      reps         TEXT NOT NULL DEFAULT '',   -- repeticiones por serie (texto: "10", "20 golpes", "45 s")
-      rest_sec     INTEGER,            -- descanso entre series, en segundos
+      level        TEXT NOT NULL DEFAULT 'all',
+      duration_min INTEGER,            -- suggested total duration
+      sets         INTEGER,            -- sets
+      reps         TEXT NOT NULL DEFAULT '',   -- reps per set (free text: "10", "20 shots", "45 s")
+      rest_sec     INTEGER,            -- rest between sets, in seconds
       players      TEXT NOT NULL DEFAULT '',
       materials    TEXT NOT NULL DEFAULT '',
-      setup        TEXT NOT NULL DEFAULT '',   -- organización / ubicación en la cancha
-      steps        TEXT NOT NULL DEFAULT '',   -- un paso por línea
-      keys         TEXT NOT NULL DEFAULT '',   -- claves técnicas, una por línea
-      variations   TEXT NOT NULL DEFAULT '',   -- progresiones / variantes, una por línea
-      errors       TEXT NOT NULL DEFAULT '',   -- errores comunes, uno por línea
-      videos       TEXT NOT NULL DEFAULT '',   -- links de video, uno por línea
+      setup        TEXT NOT NULL DEFAULT '',   -- setup / court positioning
+      steps        TEXT NOT NULL DEFAULT '',   -- one step per line
+      keys         TEXT NOT NULL DEFAULT '',   -- coaching keys, one per line
+      variations   TEXT NOT NULL DEFAULT '',   -- progressions / variations, one per line
+      errors       TEXT NOT NULL DEFAULT '',   -- common mistakes, one per line
+      videos       TEXT NOT NULL DEFAULT '',   -- video links, one per line
       created_by   INTEGER REFERENCES users(id) ON DELETE SET NULL,
       created_at   TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
@@ -86,12 +86,12 @@ const migrations = [
       position INTEGER NOT NULL DEFAULT 0
     );
 
-    -- Un "plan" es una clase/práctica: día, horario, cancha, coach, categoría y lista de drills.
+    -- A "plan" is a class/session: day, time, court, coach, group (category) and list of drills.
     CREATE TABLE plans (
       id          INTEGER PRIMARY KEY,
       date        TEXT NOT NULL,             -- YYYY-MM-DD
-      start_time  TEXT,                      -- HH:MM (opcional)
-      end_time    TEXT,                      -- HH:MM (opcional)
+      start_time  TEXT,                      -- HH:MM (optional)
+      end_time    TEXT,                      -- HH:MM (optional)
       court_id    INTEGER REFERENCES courts(id) ON DELETE SET NULL,
       coach_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
       category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
@@ -106,8 +106,8 @@ const migrations = [
       plan_id  INTEGER NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
       drill_id INTEGER NOT NULL REFERENCES drills(id) ON DELETE CASCADE,
       position INTEGER NOT NULL,
-      minutes  INTEGER,           -- si está vacío, se usa duration_min del drill
-      sets     INTEGER,           -- idem sets del drill
+      minutes  INTEGER,           -- if empty, the drill's duration_min is used
+      sets     INTEGER,           -- same for the drill's sets
       reps     TEXT NOT NULL DEFAULT '',
       notes    TEXT NOT NULL DEFAULT ''
     );
@@ -124,7 +124,7 @@ function migrate() {
   }
 }
 
-// ---------- Contraseñas (scrypt) ----------
+// ---------- Passwords (scrypt) ----------
 function hashPassword(password) {
   const salt = crypto.randomBytes(16);
   const hash = crypto.scryptSync(password, salt, 64);
@@ -144,7 +144,7 @@ function tx(fn) {
   try { const r = fn(); db.exec('COMMIT'); return r; } catch (e) { db.exec('ROLLBACK'); throw e; }
 }
 
-// ---------- Configuración del club ----------
+// ---------- Club settings ----------
 const DEFAULT_SETTINGS = {
   app_name: process.env.APP_NAME || 'Wicha Tennis',
   club_name: 'Coral Oaks',
@@ -162,12 +162,12 @@ function setSetting(key, value) {
   db.prepare('INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, String(value));
 }
 
-// Primer arranque: canchas por defecto y usuario coach principal.
+// First boot: default courts and the head coach user.
 function bootstrap() {
   if (db.prepare('SELECT COUNT(*) AS n FROM courts').get().n === 0) {
     const n = Number(process.env.COURTS) || 6;
     const ins = db.prepare('INSERT INTO courts (name, position) VALUES (?,?)');
-    for (let i = 1; i <= n; i++) ins.run(`Cancha ${i}`, i);
+    for (let i = 1; i <= n; i++) ins.run(`Court ${i}`, i);
   }
   if (db.prepare('SELECT COUNT(*) AS n FROM users').get().n > 0) return null;
   const username = process.env.ADMIN_USER || 'coach';

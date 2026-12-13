@@ -1,75 +1,86 @@
-# CLAUDE.md — Contexto del proyecto para Claude
+# CLAUDE.md — Project context for Claude
 
-Este archivo lo lee Claude automáticamente al abrir el proyecto. Explica qué es, cómo está armado y cómo seguir.
+Claude reads this file automatically when it opens the project. It explains what this is, how it's built and how to continue.
 
-## Qué es
-Área de miembros para **Wicha Tennis** (sitio actual: wichatennis.com). La usan el coach principal, ~6 coaches y los alumnos,
-en el club **Coral Oaks** (6 canchas). Todo en **español rioplatense** (vos, "tenés"), pensado **primero para el celular**.
+## What it is
+Members area for **Wicha Tennis** (the business's existing website: wichatennis.com — confirm the exact domain with the owner). Used by the head coach,
+~6 coaches and the players at **Coral Oaks** (6 courts). **Everything is in English** (US), designed **mobile-first**: coaches and players use it from their phones on court.
 
-- El **coach principal** carga los drills (fotos, videos, pasos, series, repeticiones, descansos…), crea usuarios, categorías y canchas.
-- Los **coaches** (rol `subcoach` en el código) cargan drills y arman/editan sus clases (cancha + horario + categoría + lista de drills).
-- Los **alumnos** ven las clases y drills de sus categorías y siguen la práctica en el celular ("modo práctica": un drill por pantalla, cronómetro, contador de series, descanso).
+- The **head coach** (role `coach`) loads drills (photos, videos, steps, sets, reps, rest…), creates users, groups and courts.
+- **Coaches** (role `subcoach` in the code, shown as "Coach") add drills and create/edit their own classes (court + time + group + list of drills).
+- **Players** (role `student` in the code, shown as "Player") see classes and drills for their groups and follow along on their phone
+  ("practice mode": one drill per screen, countdown timer, set counter, rest timer, screen kept awake).
 
-Plan a futuro: app nativa (iOS/Android) que reuse la misma API. Ya hay login por token (`wantToken: true` → `Authorization: Bearer`).
+Future plan: native app (iOS/Android) reusing the same API. Token login already exists (`wantToken: true` → `Authorization: Bearer`).
 
-## Stack (a propósito simple, sin build)
-- **Node.js ≥ 22.13** + **Express 4**. Única dependencia.
-- **SQLite** con `node:sqlite` (incluido en Node, sin módulos nativos). Un archivo: `data/app.db`.
-- Frontend: **HTML + CSS + JavaScript con módulos ES**, sin framework ni bundler. Rutas con hash (`#/drills`).
-- Fotos: el navegador las achica (máx. 1600 px, JPEG) y las manda en base64; se guardan en `data/uploads/` y se sirven en `/media/:file` solo con sesión.
-- Contraseñas con `scrypt` (crypto de Node). Sesiones en tabla `sessions`, cookie httpOnly.
+## Stack (intentionally simple, no build step)
+- **Node.js ≥ 22.13** + **Express 4**. That's the only dependency.
+- **SQLite** via `node:sqlite` (built into Node, no native modules). One file: `data/app.db`.
+- Frontend: **plain HTML + CSS + JavaScript ES modules**, no framework or bundler. Hash routes (`#/drills`).
+- Photos: the browser resizes them (max 1600 px, JPEG) and sends base64; stored in `data/uploads/` and served at `/media/:file` to signed-in users only.
+- Passwords with `scrypt` (Node crypto). Sessions in the `sessions` table, httpOnly cookie.
+- Dates/times: stored as `YYYY-MM-DD` and 24h `HH:MM`; displayed in US format (12-hour clock, weeks start on Sunday).
 
-## Estructura
+## Layout
 ```
-server.js              arranque (puerto, usuario coach inicial)
-seed.js                datos de ejemplo (npm run seed)
-src/db.js              conexión, MIGRACIONES, settings, bootstrap
-src/app.js             Express: seguridad (CSP), estáticos, /api, /media, errores
-src/auth.js            login/logout, sesión, requireAuth/requireRole/requireStaff
-src/util.js            HttpError, wrap(), validadores
-src/routes/admin.js    settings del club, canchas, categorías, usuarios, /coaches
-src/routes/drills.js   drills, fotos (/uploads), importación masiva
-src/routes/plans.js    clases: CRUD, superposición de cancha/coach, duplicar
-public/index.html      cascarón de la SPA
-public/styles.css      estilos (mobile-first, barra inferior en celular)
-public/js/main.js      router + menú
-public/js/core.js      api(), state, helpers (esc, fechas, videos, dosage)
-public/js/views/*.js   pantallas: agenda, plans (incl. modo práctica), drills (incl. import), admin, account
-public/js/csv.js       parser CSV/planilla + plantilla
-public/js/images.js    achicar y subir fotos
-test/api.test.js       tests de API (npm test)
+server.js              entry point (port, initial head coach account)
+seed.js                sample data (npm run seed)
+src/db.js              connection, MIGRATIONS, settings, bootstrap
+src/app.js             Express: security headers (CSP), static files, /api, /media, errors
+src/auth.js            login/logout, session, requireAuth/requireRole/requireStaff
+src/util.js            HttpError, wrap(), validators, roles and levels
+src/routes/admin.js    club settings, courts, groups (categories), users, /coaches
+src/routes/drills.js   drills, photo upload (/uploads), bulk import
+src/routes/plans.js    classes: CRUD, court/coach overlap checks, duplicate
+public/index.html      SPA shell
+public/styles.css      styles (mobile-first, bottom tab bar on phones)
+public/js/main.js      router + menu
+public/js/core.js      api(), state, helpers (esc, dates, videos, dosage)
+public/js/views/*.js   screens: agenda, plans (incl. practice mode), drills (incl. import), admin, account
+public/js/csv.js       CSV/spreadsheet parser + template
+public/js/images.js    resize and upload photos
+test/api.test.js       API tests (npm test)
+docs/drills-template.csv  sample import file
 ```
 
-## Comandos
+## Commands
 ```bash
 npm install
-npm run seed     # datos demo: coach/<ver consola o ADMIN_PASSWORD>, ana..elena/demo123, alumno/demo123
-npm run dev      # recarga al guardar
-npm test         # SIEMPRE correr antes de commitear
+npm run seed     # demo data: coach/<see console or ADMIN_PASSWORD>, ana..elena/demo123 (coaches), player/demo123
+npm run dev      # restarts on save
+npm test         # ALWAYS run before committing
 ```
 
-## Reglas para cambios
-1. **Base de datos**: nunca edites una migración que ya corrió en producción. Agregá una función nueva al final del array `migrations` en `src/db.js` (`ALTER TABLE …`). Se aplican solas al arrancar (`PRAGMA user_version`).
-2. **Permisos**: se validan SIEMPRE en el servidor (las vistas solo ocultan botones). Si agregás una ruta, usá `requireAuth` / `requireStaff` / `requireRole('coach')` y, si devuelve datos de alumnos, filtrá por sus categorías como en `plans.js`/`drills.js`. Agregá un test.
-3. **Seguridad**: la CSP prohíbe `<script>` inline, `onclick=""` y `style=""` en HTML. Usá `addEventListener` y, para estilos dinámicos, `el.style.x = …` desde JS. Siempre escapá con `esc()` al armar HTML con datos.
-4. **Escrituras a /api** deben ser `Content-Type: application/json` (protección CSRF). `api()` en core.js ya lo hace.
-5. **Event listeners**: `#app` nunca se reemplaza; registrá listeners sobre elementos creados por la vista, no sobre `app` ni `document` (salvo los globales de main.js). Timers/wake lock: liberarlos con `onLeave(fn)`.
-6. **Textos** en español, cortos, para usar en la cancha. Botones grandes, nada que requiera mouse.
-7. Videos soportados: YouTube, Instagram (reels), Vimeo, TikTok, Google Drive. Para sumar otro: `videoEmbed()` en core.js + `FRAME_SRC` en src/app.js.
+## Naming
+In the database and API, player groups are called `categories` and a class is a `plan`. In the UI they are **Groups** and **Classes**.
+Keep the internal names (renaming tables is not worth the risk); use the UI names in all user-facing text.
 
-## Modelo de datos (resumen)
+## Rules for changes
+1. **Database**: never edit a migration that has already run in production. Append a new function to the `migrations` array in `src/db.js` (`ALTER TABLE …`). They run automatically on startup (`PRAGMA user_version`).
+2. **Permissions** are ALWAYS enforced on the server (views only hide buttons). For a new route use `requireAuth` / `requireStaff` / `requireRole('coach')` and, if it returns data to players, filter by their groups as `plans.js`/`drills.js` do. Add a test.
+3. **Security**: the CSP forbids inline `<script>`, `onclick=""` and `style=""` in HTML. Use `addEventListener` and, for dynamic styles, `el.style.x = …` from JS. Always escape data with `esc()` when building HTML.
+4. **Writes to /api** must be `Content-Type: application/json` (CSRF protection). `api()` in core.js already does this.
+5. **Event listeners**: `#app` is never replaced; attach listeners to elements the view creates, not to `app` or `document` (except the global ones in main.js). Release timers/wake lock with `onLeave(fn)`.
+6. **Copy** in English, short and clear, meant to be read on court. Big buttons, nothing that needs a mouse.
+7. Supported videos: YouTube, Instagram (reels), Vimeo, TikTok, Google Drive. To add one: `videoEmbed()` in core.js + `FRAME_SRC` in src/app.js.
+
+## Data model (summary)
 - `users` (role: coach | subcoach | student, active) · `user_categories`
-- `categories` · `courts` (name, position, active) · `settings` (app_name, club_name, day_start, day_end, slot_minutes)
-- `drills` (title, objective, level, duration_min, sets, reps, rest_sec, players, materials, setup, steps, keys, errors, variations, videos — los campos de texto largos son "una línea = un ítem") · `drill_categories` · `drill_images`
-- `plans` = clase (date, start_time, end_time, court_id, coach_id, category_id, title, notes, created_by) · `plan_drills` (orden, minutos/series/reps/notas que pisan los del drill)
+- `categories` (= groups) · `courts` (name, position, active) · `settings` (app_name, club_name, day_start, day_end, slot_minutes)
+- `drills` (title, objective, level [all|beginner|intermediate|advanced|competition], duration_min, sets, reps, rest_sec, players, materials, setup, steps, keys, errors, variations, videos — long text fields are "one line = one item") · `drill_categories` · `drill_images`
+- `plans` = class (date, start_time, end_time, court_id, coach_id, category_id, title, notes, created_by) · `plan_drills` (order, plus minutes/sets/reps/notes that override the drill's)
 
-## Ideas para próximos pasos (ordenadas por valor)
-- [ ] Marcar práctica como hecha / asistencia por alumno; comentarios del alumno.
-- [ ] Clases recurrentes (ej. "todos los martes 17–18 en Cancha 2 hasta fin de mes").
-- [ ] Notificaciones (mail o push) cuando se asigna una clase.
-- [ ] Alumnos individuales (clase particular) además de categorías.
-- [ ] Biblioteca: favoritos y etiquetas libres (golpe: derecha/revés/saque…).
-- [ ] Modo sin conexión (service worker) para canchas con mala señal.
-- [ ] App nativa con Expo/React Native usando la misma API.
-- [ ] Limpieza de fotos huérfanas (subidas pero nunca guardadas en un drill).
-- [ ] Recuperar contraseña por mail (hoy la resetea el coach principal desde Usuarios).
+## Open questions for the owner
+- Club hours: currently 5:00 PM – 12:00 AM with 60-minute slots (the owner said "5 to 12"). Changeable in Club settings.
+- Exact domain of the existing website (wichatennis.com did not resolve when tested).
+
+## Next-step ideas (by value)
+- [ ] Mark a session as done / player attendance; player comments.
+- [ ] Recurring classes (e.g. "every Tuesday 5–6 PM on Court 2 until the end of the month").
+- [ ] Notifications (email or push) when a class is assigned.
+- [ ] Individual players (private lessons) in addition to groups.
+- [ ] Library: favorites and free tags (stroke: forehand/backhand/serve…).
+- [ ] Offline mode (service worker) for courts with poor signal.
+- [ ] Native app with Expo/React Native using the same API.
+- [ ] Clean up orphaned photos (uploaded but never saved to a drill).
+- [ ] Password reset by email (today the head coach resets it from Users).

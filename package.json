@@ -1,7 +1,7 @@
 {
-  "name": "tenis-drills",
+  "name": "wicha-tennis-members",
   "version": "0.2.0",
-  "description": "Área de miembros para coaches de tenis: drills con fotos/videos, clases por cancha y horario, modo práctica en el celular.",
+  "description": "Members area for tennis coaches: drills with photos/videos, classes by court and time, mobile practice mode.",
   "main": "server.js",
   "type": "commonjs",
   "engines": {

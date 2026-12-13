@@ -1,4 +1,4 @@
-// Sesiones, login y control de permisos.
+// Sessions, login and permission checks.
 const crypto = require('node:crypto');
 const express = require('express');
 const { db, hashPassword, verifyPassword } = require('./db');
@@ -17,7 +17,7 @@ function userCategoryIds(userId) {
   return db.prepare('SELECT category_id FROM user_categories WHERE user_id = ?').all(userId).map((r) => r.category_id);
 }
 
-// Lee la sesión desde la cookie (web) o "Authorization: Bearer <token>" (futura app nativa).
+// Reads the session from the cookie (web) or "Authorization: Bearer <token>" (future native app).
 function loadUser(req, res, next) {
   const auth = req.get('authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : parseCookies(req.headers.cookie)[COOKIE];
@@ -33,18 +33,18 @@ function loadUser(req, res, next) {
   next();
 }
 
-// CSRF: toda escritura a /api debe ser JSON (un formulario de otro sitio no puede mandarlo con cookies).
+// CSRF: every write to /api must be JSON (a form on another site can't send that with cookies).
 function requireJsonWrites(req, res, next) {
   if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !req.is('application/json')) {
-    return res.status(415).json({ error: 'Se esperaba JSON' });
+    return res.status(415).json({ error: 'Expected JSON' });
   }
   next();
 }
 
-const requireAuth = (req, res, next) => (req.user ? next() : next(new HttpError(401, 'Iniciá sesión')));
+const requireAuth = (req, res, next) => (req.user ? next() : next(new HttpError(401, 'Please sign in')));
 const requireRole = (...roles) => (req, res, next) => {
-  if (!req.user) return next(new HttpError(401, 'Iniciá sesión'));
-  if (!roles.includes(req.user.role)) return next(new HttpError(403, 'No tenés permiso para esto'));
+  if (!req.user) return next(new HttpError(401, 'Please sign in'));
+  if (!roles.includes(req.user.role)) return next(new HttpError(403, 'You don’t have permission to do this'));
   next();
 };
 const requireStaff = requireRole(...STAFF);
@@ -54,12 +54,12 @@ const loginAttempts = new Map(); // ip -> { count, until }
 
 router.post('/login', wrap((req, res) => {
   const a = loginAttempts.get(req.ip);
-  if (a && a.count >= 8 && a.until > Date.now()) throw new HttpError(429, 'Demasiados intentos. Probá en unos minutos.');
+  if (a && a.count >= 8 && a.until > Date.now()) throw new HttpError(429, 'Too many attempts. Please try again in a few minutes.');
   const user = db.prepare('SELECT * FROM users WHERE username = ?').get(str(req.body.username, 100));
   if (!user || !user.active || !verifyPassword(String(req.body.password || ''), user.password_hash)) {
     const cur = a && a.until > Date.now() ? a : { count: 0 };
     loginAttempts.set(req.ip, { count: cur.count + 1, until: Date.now() + 10 * 60e3 });
-    throw new HttpError(401, 'Usuario o contraseña incorrectos');
+    throw new HttpError(401, 'Wrong username or password');
   }
   loginAttempts.delete(req.ip);
   db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
@@ -67,7 +67,7 @@ router.post('/login', wrap((req, res) => {
   db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?,?,?)').run(token, user.id, Date.now() + SESSION_DAYS * 864e5);
   res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: SECURE_COOKIE, maxAge: SESSION_DAYS * 864e5, path: '/' });
   const body = { user: { id: user.id, username: user.username, name: user.name, role: user.role, categories: userCategoryIds(user.id) } };
-  if (req.body.wantToken) body.token = token; // para la app nativa
+  if (req.body.wantToken) body.token = token; // for the native app
   return body;
 }));
 
@@ -81,9 +81,9 @@ router.get('/me', requireAuth, wrap((req) => ({ user: { ...req.user, categories:
 
 router.post('/me/password', requireAuth, wrap((req) => {
   const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user.id);
-  if (!verifyPassword(String(req.body.current || ''), row.password_hash)) throw new HttpError(400, 'La contraseña actual no es correcta');
+  if (!verifyPassword(String(req.body.current || ''), row.password_hash)) throw new HttpError(400, 'Your current password is incorrect');
   const nueva = String(req.body.next || '');
-  if (nueva.length < 6) throw new HttpError(400, 'La nueva contraseña debe tener al menos 6 caracteres');
+  if (nueva.length < 6) throw new HttpError(400, 'The new password must be at least 6 characters');
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(nueva), req.user.id);
   db.prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(req.user.id, req.token);
   return { ok: true };

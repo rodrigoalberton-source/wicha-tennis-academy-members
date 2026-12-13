@@ -1,9 +1,9 @@
-# Blueprint para Render.com: New → Blueprint → elegir este repositorio.
+# Render.com blueprint: New → Blueprint → pick this repository.
 services:
   - type: web
-    name: wicha-tennis-miembros
+    name: wicha-tennis-members
     runtime: node
-    plan: starter            # el plan gratis no permite disco persistente
+    plan: starter            # the free plan does not support persistent disks
     buildCommand: npm ci --omit=dev
     startCommand: node server.js
     healthCheckPath: /api/public-settings
@@ -15,7 +15,7 @@ services:
       - key: DATA_DIR
         value: /var/data
       - key: ADMIN_PASSWORD
-        sync: false          # Render la pide al crear el servicio
+        sync: false          # Render asks for it when creating the service
     disk:
       name: data
       mountPath: /var/data

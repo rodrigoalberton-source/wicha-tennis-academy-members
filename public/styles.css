@@ -1,4 +1,4 @@
-/* Diseño mobile-first. En pantallas grandes el menú pasa arriba. */
+/* Mobile-first design. On large screens the menu moves to the top. */
 :root {
   --green: #14532d;
   --green-2: #166534;
@@ -26,7 +26,7 @@ a { color: var(--green-2); }
 .grow { flex: 1; min-width: 0; }
 code { background: #eef2ea; padding: 0 .3rem; border-radius: 4px; }
 
-/* ---------- Barra superior / inferior ---------- */
+/* ---------- Top / bottom bar ---------- */
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 1rem;
   padding: .55rem 1rem; padding-top: max(.55rem, env(safe-area-inset-top)); background: var(--green); color: #fff; }
 .brand { display: flex; align-items: center; gap: .5rem; color: #fff; text-decoration: none; font-weight: 700; }
@@ -36,7 +36,7 @@ code { background: #eef2ea; padding: 0 .3rem; border-radius: 4px; }
 #nav a.active, #nav a:hover { background: rgba(255, 255, 255, .16); color: #fff; }
 
 @media (max-width: 760px) {
-  /* En el celular: menú fijo abajo, estilo app */
+  /* On phones: fixed bottom menu, app style */
   #nav { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; gap: 0; background: #fff; border-top: 1px solid var(--line);
     padding-bottom: env(safe-area-inset-bottom); height: calc(var(--nav-h) + env(safe-area-inset-bottom)); z-index: 30; }
   #nav a { flex: 1; flex-direction: column; gap: 0; justify-content: center; color: var(--muted); font-size: .72rem; border-radius: 0; padding: .3rem 0; }
@@ -52,7 +52,7 @@ h2 { font-size: 1.1rem; margin: 1.25rem 0 .5rem; }
 h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
 .back { display: inline-block; padding: .25rem 0 .5rem; text-decoration: none; font-weight: 600; }
 
-/* ---------- Tarjetas, listas, etiquetas ---------- */
+/* ---------- Cards, lists, tags ---------- */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; margin-bottom: .75rem; }
 .card-link { display: block; color: inherit; text-decoration: none; }
 a.card-link:hover, a.card:hover { border-color: var(--green-2); }
@@ -69,7 +69,7 @@ a.card-link:hover, a.card:hover { border-color: var(--green-2); }
 .menu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .menu-grid .card { margin: 0; display: flex; flex-direction: column; gap: .2rem; text-decoration: none; color: inherit; }
 
-/* ---------- Agenda ---------- */
+/* ---------- Schedule ---------- */
 .day-nav { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
 .day-nav .btn { min-width: 3rem; font-size: 1.3rem; padding: .35rem .8rem; }
 .day-title { flex: 1; text-align: center; font-weight: 700; position: relative; margin: 0; }
@@ -110,7 +110,7 @@ a.card-link:hover, a.card:hover { border-color: var(--green-2); }
   background: var(--green-2); color: #fff; font-size: 2rem; display: grid; place-items: center; text-decoration: none; box-shadow: 0 4px 12px rgba(0,0,0,.25); z-index: 25; }
 @media (min-width: 761px) { .fab { bottom: 1.5rem; } }
 
-/* ---------- Clase ---------- */
+/* ---------- Class ---------- */
 .plan-head p { margin: .25rem 0; }
 .steps { list-style: none; padding: 0; margin: 0; counter-reset: step; }
 .steps li { counter-increment: step; position: relative; padding-left: 3rem; }
@@ -156,10 +156,10 @@ ul.errors li::before { content: "✗"; position: absolute; left: .25rem; color: 
 .img-item input { padding: .35rem .5rem; font-size: .85rem; }
 .file-btn { cursor: pointer; }
 
-/* ---------- Formularios ---------- */
+/* ---------- Forms ---------- */
 label { display: block; font-weight: 600; font-size: .9rem; margin-bottom: .25rem; }
 label.inline { display: flex; align-items: center; gap: .3rem; font-weight: 400; margin: 0; }
-input, select, textarea { width: 100%; font: inherit; font-size: 16px; /* evita zoom en iPhone */
+input, select, textarea { width: 100%; font: inherit; font-size: 16px; /* prevents zoom on iPhone */
   padding: .65rem .75rem; border: 1px solid #cdd5c6; border-radius: 10px; background: #fff; color: inherit; }
 input[type=checkbox] { width: 1.15rem; height: 1.15rem; padding: 0; accent-color: var(--green-2); }
 textarea { resize: vertical; }
@@ -213,7 +213,7 @@ th { font-size: .75rem; color: var(--muted); text-transform: uppercase; }
   padding: .65rem 1.1rem; border-radius: 10px; z-index: 50; max-width: 90vw; box-shadow: 0 4px 14px rgba(0,0,0,.2); }
 .toast.err { background: var(--danger); }
 
-/* ---------- Modo práctica (pantalla completa) ---------- */
+/* ---------- Practice mode (full screen) ---------- */
 body.practice .topbar { display: none !important; }
 body.practice main { padding-top: max(.5rem, env(safe-area-inset-top)); padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
 .pr-top { display: flex; align-items: center; gap: .75rem; position: sticky; top: 0; background: var(--bg); padding: .5rem 0; z-index: 10; }

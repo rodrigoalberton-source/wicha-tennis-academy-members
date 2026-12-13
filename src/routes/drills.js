@@ -1,4 +1,4 @@
-// Biblioteca de drills: CRUD, fotos e importación masiva desde planilla.
+// Drill library: CRUD, photos and bulk import from a spreadsheet.
 const express = require('express');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -10,14 +10,14 @@ const { requireAuth, requireRole, requireStaff } = require('../auth');
 const router = express.Router();
 const FILE_RE = /^[a-f0-9]{32}\.(jpg|png|webp)$/;
 
-// Campos de texto del drill: [nombre, largo máximo]
+// Drill text fields: [name, max length]
 const TEXT_FIELDS = [['objective', 500], ['reps', 60], ['players', 100], ['materials', 500], ['setup', 3000],
   ['steps', 6000], ['keys', 3000], ['variations', 3000], ['errors', 3000], ['videos', 2000]];
 
 const categoryIds = (drillId) => db.prepare('SELECT category_id FROM drill_categories WHERE drill_id = ?').all(drillId).map((r) => r.category_id);
 const images = (drillId) => db.prepare('SELECT id, filename, caption FROM drill_images WHERE drill_id = ? ORDER BY position, id').all(drillId);
 
-// Un alumno ve un drill si está en una de sus categorías o en un plan de sus categorías.
+// A student can see a drill if it's in one of their groups or in a class for one of their groups.
 function studentCanSeeDrill(userId, drillId) {
   return !!db.prepare(`SELECT 1 FROM drill_categories dc JOIN user_categories uc ON uc.category_id = dc.category_id
       WHERE dc.drill_id = ? AND uc.user_id = ?
@@ -44,7 +44,7 @@ router.get('/drills', requireAuth, wrap((req) => {
 router.get('/drills/:id', requireAuth, wrap((req) => {
   const id = Number(req.params.id);
   const d = db.prepare('SELECT * FROM drills WHERE id = ?').get(id);
-  if (!d || (!isStaff(req.user) && !studentCanSeeDrill(req.user.id, id))) throw new HttpError(404, 'Drill no encontrado');
+  if (!d || (!isStaff(req.user) && !studentCanSeeDrill(req.user.id, id))) throw new HttpError(404, 'Drill not found');
   d.categories = categoryIds(id);
   d.images = images(id);
   return d;
@@ -52,10 +52,10 @@ router.get('/drills/:id', requireAuth, wrap((req) => {
 
 function drillValues(body) {
   const title = str(body.title, 150);
-  if (!title) throw new HttpError(400, 'El nombre del drill es obligatorio');
+  if (!title) throw new HttpError(400, 'Drill name is required');
   const videos = str(body.videos, 2000).split(/\s+/).filter(Boolean);
-  if (videos.some((v) => !/^https?:\/\/\S+$/i.test(v))) throw new HttpError(400, 'Cada link de video debe empezar con http:// o https://');
-  const v = { title, level: LEVELS.includes(body.level) ? body.level : 'todos',
+  if (videos.some((v) => !/^https?:\/\/\S+$/i.test(v))) throw new HttpError(400, 'Each video link must start with http:// or https://');
+  const v = { title, level: LEVELS.includes(body.level) ? body.level : 'all',
     duration_min: intOrNull(body.duration_min, 600), sets: intOrNull(body.sets, 100), rest_sec: intOrNull(body.rest_sec, 3600) };
   for (const [f, max] of TEXT_FIELDS) v[f] = str(body[f], max);
   v.videos = videos.join('\n');
@@ -76,10 +76,10 @@ function saveImages(drillId, list) {
   const ins = db.prepare('INSERT INTO drill_images (drill_id, filename, caption, position) VALUES (?,?,?,?)');
   list.slice(0, 20).forEach((img, i) => {
     const f = String(img.filename || '');
-    if (!FILE_RE.test(f) || !fs.existsSync(path.join(UPLOAD_DIR, f))) throw new HttpError(400, 'Hay una foto que no se subió bien. Probá de nuevo.');
+    if (!FILE_RE.test(f) || !fs.existsSync(path.join(UPLOAD_DIR, f))) throw new HttpError(400, 'A photo didn’t upload correctly. Please try again.');
     ins.run(drillId, f, str(img.caption, 300), i);
   });
-  // Borra del disco las fotos que ya no usa ningún drill
+  // Delete photo files no drill uses anymore
   for (const f of before) {
     if (!db.prepare('SELECT 1 FROM drill_images WHERE filename = ?').get(f)) fs.rm(path.join(UPLOAD_DIR, f), { force: true }, () => {});
   }
@@ -99,7 +99,7 @@ router.put('/drills/:id', requireStaff, wrap((req) => tx(() => {
   const v = drillValues(req.body);
   const r = db.prepare(`UPDATE drills SET ${COLS.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`)
     .run(...COLS.map((c) => v[c]), id);
-  if (!r.changes) throw new HttpError(404, 'Drill no encontrado');
+  if (!r.changes) throw new HttpError(404, 'Drill not found');
   saveCategories(id, req.body.categories);
   saveImages(id, req.body.images);
   return { id };
@@ -112,22 +112,22 @@ router.delete('/drills/:id', requireRole('coach'), wrap((req) => tx(() => {
   return { ok: true };
 })));
 
-// ---------- Subida de fotos ----------
-// El navegador achica la foto antes de mandarla (ver public/js/images.js) y la manda como data URL en JSON.
+// ---------- Photo upload ----------
+// The browser resizes the photo first (see public/js/images.js) and sends it as a data URL in JSON.
 const MAGIC = [['jpg', [0xff, 0xd8, 0xff]], ['png', [0x89, 0x50, 0x4e, 0x47]], ['webp', [0x52, 0x49, 0x46, 0x46]]];
 router.post('/uploads', requireStaff, wrap((req) => {
   const m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(String(req.body.data || ''));
-  if (!m) throw new HttpError(400, 'Formato de imagen no soportado (usá JPG, PNG o WebP)');
+  if (!m) throw new HttpError(400, 'Unsupported image format (use JPG, PNG or WebP)');
   const buf = Buffer.from(m[2], 'base64');
-  if (buf.length > 6 * 1024 * 1024) throw new HttpError(413, 'La imagen es muy pesada (máx. 6 MB)');
+  if (buf.length > 6 * 1024 * 1024) throw new HttpError(413, 'Image is too large (max 6 MB)');
   const kind = MAGIC.find(([, sig]) => sig.every((b, i) => buf[i] === b));
-  if (!kind) throw new HttpError(400, 'El archivo no parece una imagen válida');
+  if (!kind) throw new HttpError(400, 'That file doesn’t look like a valid image');
   const filename = `${crypto.randomBytes(16).toString('hex')}.${kind[0]}`;
   fs.writeFileSync(path.join(UPLOAD_DIR, filename), buf);
   return { filename };
 }));
 
-// ---------- Importación masiva (filas de una planilla, ya parseadas en el navegador) ----------
+// ---------- Bulk import (spreadsheet rows, already parsed in the browser) ----------
 router.post('/drills/import', requireRole('coach'), wrap((req) => {
   const rows = Array.isArray(req.body.drills) ? req.body.drills.slice(0, 2000) : [];
   const update = !!req.body.updateExisting;
@@ -157,7 +157,7 @@ router.post('/drills/import', requireRole('coach'), wrap((req) => {
         }
         if (cats.length) saveCategories(id, cats);
       } catch (e) {
-        result.errors.push(`Fila ${i + 2}: ${e.message}`);
+        result.errors.push(`Row ${i + 2}: ${e.message}`);
       }
     });
   });

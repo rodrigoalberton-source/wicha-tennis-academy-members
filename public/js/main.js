@@ -1,44 +1,44 @@
-// Router y arranque de la app (SPA con rutas tipo #/drills).
+// Router and app startup (single-page app with hash routes like #/drills).
 import { app, esc, api, go, state, isStaff, isCoach, runCleanup, bindVideos } from './core.js';
 import { viewDay, viewWeek, viewUpcoming } from './views/agenda.js';
 import { viewPlan, viewPlanForm, viewPractice } from './views/plans.js';
 import { viewDrills, viewDrill, viewDrillForm, viewImport } from './views/drills.js';
-import { viewClub, viewUsers, viewCategories } from './views/admin.js';
+import { viewClub, viewUsers, viewGroups } from './views/admin.js';
 import { viewLogin, viewProfile } from './views/account.js';
 
-// [patrón, vista, ¿pública?]
+// [pattern, view, public?]
 const routes = [
   [/^#\/login$/, viewLogin, true],
   [/^#\/?$/, (q) => (isStaff() ? viewDay(q) : viewUpcoming())],
-  [/^#\/semana$/, viewWeek],
+  [/^#\/week$/, viewWeek],
   [/^#\/plan\/new$/, (q) => viewPlanForm(null, q)],
   [/^#\/plan\/(\d+)\/edit$/, (q, id) => viewPlanForm(Number(id), q)],
-  [/^#\/plan\/(\d+)\/practica$/, (q, id) => viewPractice(Number(id))],
+  [/^#\/plan\/(\d+)\/practice$/, (q, id) => viewPractice(Number(id))],
   [/^#\/plan\/(\d+)$/, (q, id) => viewPlan(Number(id))],
   [/^#\/drills$/, viewDrills],
-  [/^#\/drills\/importar$/, viewImport],
+  [/^#\/drills\/import$/, viewImport],
   [/^#\/drill\/new$/, () => viewDrillForm(null)],
   [/^#\/drill\/(\d+)\/edit$/, (q, id) => viewDrillForm(Number(id))],
   [/^#\/drill\/(\d+)$/, (q, id) => viewDrill(Number(id))],
   [/^#\/club$/, viewClub],
-  [/^#\/usuarios$/, viewUsers],
-  [/^#\/categorias$/, viewCategories],
-  [/^#\/perfil$/, viewProfile],
+  [/^#\/users$/, viewUsers],
+  [/^#\/groups$/, viewGroups],
+  [/^#\/profile$/, viewProfile],
 ];
 
-// Menú: arriba en compu, barra inferior en el celular
+// Menu: top bar on desktop, bottom tab bar on phones
 function navLinks() {
-  if (!isStaff()) return [['#/', '📅', 'Prácticas'], ['#/drills', '🎾', 'Drills'], ['#/perfil', '👤', 'Perfil']];
-  const l = [['#/', '📅', 'Hoy'], ['#/semana', '🗓️', 'Semana'], ['#/drills', '🎾', 'Drills']];
+  if (!isStaff()) return [['#/', '📅', 'Sessions'], ['#/drills', '🎾', 'Drills'], ['#/profile', '👤', 'Profile']];
+  const l = [['#/', '📅', 'Today'], ['#/week', '🗓️', 'Week'], ['#/drills', '🎾', 'Drills']];
   if (isCoach()) l.push(['#/club', '⚙️', 'Club']);
-  l.push(['#/perfil', '👤', 'Perfil']);
+  l.push(['#/profile', '👤', 'Profile']);
   return l;
 }
 function section(path) {
   if (/^#\/(drill|drills)/.test(path)) return '#/drills';
-  if (/^#\/(club|usuarios|categorias)/.test(path)) return '#/club';
-  if (path === '#/semana') return '#/semana';
-  if (path === '#/perfil') return '#/perfil';
+  if (/^#\/(club|users|groups)/.test(path)) return '#/club';
+  if (path === '#/week') return '#/week';
+  if (path === '#/profile') return '#/profile';
   return '#/';
 }
 function renderNav(path) {
@@ -74,7 +74,7 @@ async function route() {
     window.scrollTo(0, 0);
     await fn(q, ...m.slice(1));
   } catch (e) {
-    app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><a href="#/">Volver al inicio</a></div>`;
+    app.innerHTML = `<div class="card"><p class="error">${esc(e.message)}</p><a href="#/">Back to start</a></div>`;
   }
 }
 

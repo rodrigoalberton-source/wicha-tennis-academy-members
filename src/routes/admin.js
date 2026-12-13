@@ -1,4 +1,4 @@
-// Usuarios, categorías, canchas y configuración del club.
+// Users, groups (categories), courts and club settings.
 const express = require('express');
 const { db, tx, hashPassword, getSettings, setSetting } = require('../db');
 const { HttpError, wrap, str, ids, isTime, ROLES } = require('../util');
@@ -7,7 +7,7 @@ const { requireAuth, requireRole, userCategoryIds } = require('../auth');
 const router = express.Router();
 const coachOnly = requireRole('coach');
 
-// ---------- Configuración del club ----------
+// ---------- Club settings ----------
 router.get('/settings', requireAuth, wrap(() => ({
   ...getSettings(),
   courts: db.prepare('SELECT * FROM courts ORDER BY position, id').all(),
@@ -15,11 +15,11 @@ router.get('/settings', requireAuth, wrap(() => ({
 
 router.put('/settings', coachOnly, wrap((req) => {
   const b = req.body;
-  if (b.day_start !== undefined && !isTime(b.day_start)) throw new HttpError(400, 'Hora de inicio inválida (HH:MM)');
-  if (b.day_end !== undefined && !isTime(b.day_end)) throw new HttpError(400, 'Hora de fin inválida (HH:MM)');
-  if (b.day_start && b.day_end && b.day_start >= b.day_end) throw new HttpError(400, 'La hora de fin tiene que ser después del inicio');
+  if (b.day_start !== undefined && !isTime(b.day_start)) throw new HttpError(400, 'Invalid start time (HH:MM)');
+  if (b.day_end !== undefined && !isTime(b.day_end)) throw new HttpError(400, 'Invalid end time (HH:MM)');
+  if (b.day_start && b.day_end && b.day_start >= b.day_end) throw new HttpError(400, 'End time must be after start time');
   tx(() => {
-    if (b.app_name !== undefined) setSetting('app_name', str(b.app_name, 60) || 'Tenis');
+    if (b.app_name !== undefined) setSetting('app_name', str(b.app_name, 60) || 'Tennis');
     if (b.club_name !== undefined) setSetting('club_name', str(b.club_name, 80));
     if (b.day_start) setSetting('day_start', b.day_start);
     if (b.day_end) setSetting('day_end', b.day_end);
@@ -28,16 +28,16 @@ router.put('/settings', coachOnly, wrap((req) => {
   return { ok: true };
 }));
 
-// ---------- Canchas ----------
+// ---------- Courts ----------
 router.post('/courts', coachOnly, wrap((req) => {
   const name = str(req.body.name, 40);
-  if (!name) throw new HttpError(400, 'Poné un nombre para la cancha');
+  if (!name) throw new HttpError(400, 'Please enter a court name');
   const pos = db.prepare('SELECT COALESCE(MAX(position),0)+1 AS p FROM courts').get().p;
   return { id: Number(db.prepare('INSERT INTO courts (name, position) VALUES (?,?)').run(name, pos).lastInsertRowid) };
 }));
 router.put('/courts/:id', coachOnly, wrap((req) => {
   const name = str(req.body.name, 40);
-  if (!name) throw new HttpError(400, 'Poné un nombre para la cancha');
+  if (!name) throw new HttpError(400, 'Please enter a court name');
   db.prepare('UPDATE courts SET name = ?, active = ? WHERE id = ?').run(name, req.body.active === false ? 0 : 1, Number(req.params.id));
   return { ok: true };
 }));
@@ -46,7 +46,7 @@ router.delete('/courts/:id', coachOnly, wrap((req) => {
   return { ok: true };
 }));
 
-// ---------- Categorías ----------
+// ---------- Groups (categories) ----------
 router.get('/categories', requireAuth, wrap(() =>
   db.prepare(`SELECT c.*, (SELECT COUNT(*) FROM user_categories uc JOIN users u ON u.id = uc.user_id
       WHERE uc.category_id = c.id AND u.role = 'student') AS students
@@ -54,15 +54,15 @@ router.get('/categories', requireAuth, wrap(() =>
 
 router.post('/categories', coachOnly, wrap((req) => {
   const name = str(req.body.name, 80);
-  if (!name) throw new HttpError(400, 'El nombre es obligatorio');
-  if (db.prepare('SELECT 1 FROM categories WHERE name = ?').get(name)) throw new HttpError(409, 'Ya existe una categoría con ese nombre');
+  if (!name) throw new HttpError(400, 'Name is required');
+  if (db.prepare('SELECT 1 FROM categories WHERE name = ?').get(name)) throw new HttpError(409, 'A group with that name already exists');
   return { id: Number(db.prepare('INSERT INTO categories (name, description) VALUES (?,?)').run(name, str(req.body.description, 500)).lastInsertRowid) };
 }));
 router.put('/categories/:id', coachOnly, wrap((req) => {
   const name = str(req.body.name, 80);
-  if (!name) throw new HttpError(400, 'El nombre es obligatorio');
+  if (!name) throw new HttpError(400, 'Name is required');
   const id = Number(req.params.id);
-  if (db.prepare('SELECT 1 FROM categories WHERE name = ? AND id != ?').get(name, id)) throw new HttpError(409, 'Ya existe una categoría con ese nombre');
+  if (db.prepare('SELECT 1 FROM categories WHERE name = ? AND id != ?').get(name, id)) throw new HttpError(409, 'A group with that name already exists');
   db.prepare('UPDATE categories SET name = ?, description = ? WHERE id = ?').run(name, str(req.body.description, 500), id);
   return { ok: true };
 }));
@@ -71,8 +71,8 @@ router.delete('/categories/:id', coachOnly, wrap((req) => {
   return { ok: true };
 }));
 
-// ---------- Usuarios ----------
-// Lista corta de coaches/sub-coaches para asignar clases (visible para el staff)
+// ---------- Users ----------
+// Short list of coaches to assign classes to (visible to staff)
 router.get('/coaches', requireRole('coach', 'subcoach'), wrap(() =>
   db.prepare("SELECT id, name, role FROM users WHERE role IN ('coach','subcoach') AND active = 1 ORDER BY name").all()));
 
@@ -94,12 +94,12 @@ router.post('/users', coachOnly, wrap((req) => {
   const name = str(req.body.name, 100);
   const { role } = req.body;
   const password = String(req.body.password || '');
-  if (!/^[a-z0-9._-]{3,60}$/.test(username)) throw new HttpError(400, 'Usuario: mínimo 3 caracteres, solo letras, números, punto o guion');
-  if (!name) throw new HttpError(400, 'El nombre es obligatorio');
-  if (!ROLES.includes(role)) throw new HttpError(400, 'Rol inválido');
-  if (password.length < 6) throw new HttpError(400, 'La contraseña debe tener al menos 6 caracteres');
+  if (!/^[a-z0-9._-]{3,60}$/.test(username)) throw new HttpError(400, 'Username: at least 3 characters, only letters, numbers, dot, dash or underscore');
+  if (!name) throw new HttpError(400, 'Name is required');
+  if (!ROLES.includes(role)) throw new HttpError(400, 'Invalid role');
+  if (password.length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
   return tx(() => {
-    if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'Ese usuario ya existe');
+    if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) throw new HttpError(409, 'That username is already taken');
     const id = Number(db.prepare('INSERT INTO users (username, name, password_hash, role) VALUES (?,?,?,?)')
       .run(username, name, hashPassword(password), role).lastInsertRowid);
     saveUserCategories(id, req.body.categories);
@@ -110,15 +110,15 @@ router.post('/users', coachOnly, wrap((req) => {
 router.put('/users/:id', coachOnly, wrap((req) => {
   const id = Number(req.params.id);
   const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
-  if (!u) throw new HttpError(404, 'Usuario no encontrado');
+  if (!u) throw new HttpError(404, 'User not found');
   const name = str(req.body.name, 100) || u.name;
   const role = ROLES.includes(req.body.role) ? req.body.role : u.role;
   const active = req.body.active === undefined ? u.active : (req.body.active ? 1 : 0);
-  if (id === req.user.id && (role !== 'coach' || !active)) throw new HttpError(400, 'No podés quitarte el rol de coach ni desactivarte');
+  if (id === req.user.id && (role !== 'coach' || !active)) throw new HttpError(400, 'You can’t remove your own head coach role or deactivate yourself');
   return tx(() => {
     db.prepare('UPDATE users SET name = ?, role = ?, active = ? WHERE id = ?').run(name, role, active, id);
     if (req.body.password) {
-      if (String(req.body.password).length < 6) throw new HttpError(400, 'La contraseña debe tener al menos 6 caracteres');
+      if (String(req.body.password).length < 6) throw new HttpError(400, 'Password must be at least 6 characters');
       db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(String(req.body.password)), id);
       db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
     }
@@ -130,7 +130,7 @@ router.put('/users/:id', coachOnly, wrap((req) => {
 
 router.delete('/users/:id', coachOnly, wrap((req) => {
   const id = Number(req.params.id);
-  if (id === req.user.id) throw new HttpError(400, 'No podés borrar tu propio usuario');
+  if (id === req.user.id) throw new HttpError(400, 'You can’t delete your own account');
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
   return { ok: true };
 }));

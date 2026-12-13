@@ -1,4 +1,4 @@
-// Arma la aplicación Express (sin escuchar en un puerto: eso lo hace server.js, y los tests).
+// Builds the Express app (without listening on a port: server.js and the tests do that).
 const express = require('express');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -10,7 +10,7 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
-// Cabeceras de seguridad. Los videos se pueden incrustar desde estos sitios:
+// Security headers. Videos can be embedded from these sites:
 const FRAME_SRC = ['https://www.youtube-nocookie.com', 'https://www.youtube.com', 'https://player.vimeo.com',
   'https://www.instagram.com', 'https://www.tiktok.com', 'https://drive.google.com'];
 app.use((req, res, next) => {
@@ -19,7 +19,7 @@ app.use((req, res, next) => {
   res.set('Content-Security-Policy', [
     "default-src 'self'", "img-src 'self' data: blob:", "style-src 'self'", "script-src 'self'",
     `frame-src ${FRAME_SRC.join(' ')}`,
-    // FRAME_ANCESTORS: dominios que pueden mostrar esta app dentro de un <iframe> (ej. https://wichatennis.com)
+    // FRAME_ANCESTORS: domains allowed to show this app inside an <iframe> (e.g. https://wichatennis.com)
     `frame-ancestors 'self' ${process.env.FRAME_ANCESTORS || ''}`.trim(),
   ].join('; '));
   next();
@@ -29,10 +29,10 @@ app.use(express.static(path.join(__dirname, '..', 'public'), { extensions: ['htm
 
 // ---------- API ----------
 const api = express.Router();
-api.use(express.json({ limit: '10mb' })); // fotos llegan en base64
+api.use(express.json({ limit: '10mb' })); // photos arrive as base64
 api.use(auth.loadUser, auth.requireJsonWrites);
 
-// Público: nombre del club para la pantalla de login
+// Public: club name for the sign-in screen
 api.get('/public-settings', wrap(() => {
   const s = getSettings();
   return { app_name: s.app_name, club_name: s.club_name };
@@ -43,7 +43,7 @@ api.use(require('./routes/admin'));
 api.use(require('./routes/drills').router);
 api.use(require('./routes/plans'));
 
-// Backup completo en JSON (solo coach principal). No incluye contraseñas ni fotos.
+// Full JSON backup (head coach only). Excludes passwords and photos.
 api.get('/export', auth.requireRole('coach'), wrap((req, res) => {
   const tables = ['settings', 'categories', 'courts', 'drills', 'drill_categories', 'drill_images', 'plans', 'plan_drills', 'user_categories'];
   const out = { exported_at: new Date().toISOString() };
@@ -53,10 +53,10 @@ api.get('/export', auth.requireRole('coach'), wrap((req, res) => {
   return out;
 }));
 
-api.use((req, res) => res.status(404).json({ error: 'No encontrado' }));
+api.use((req, res) => res.status(404).json({ error: 'Not found' }));
 app.use('/api', api);
 
-// Fotos de drills: solo para usuarios logueados
+// Drill photos: signed-in users only
 app.get('/media/:file', auth.loadUser, (req, res) => {
   if (!req.user) return res.status(401).end();
   const f = req.params.file;
@@ -67,15 +67,15 @@ app.get('/media/:file', auth.loadUser, (req, res) => {
   res.sendFile(p);
 });
 
-// Manejador central de errores
+// Central error handler
 app.use((err, req, res, _next) => {
-  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'JSON inválido' });
-  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'El archivo es demasiado grande' });
+  if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'File is too large' });
   if (!(err instanceof HttpError)) console.error(err);
-  res.status(err.status || 500).json({ error: err instanceof HttpError ? err.message : 'Error del servidor' });
+  res.status(err.status || 500).json({ error: err instanceof HttpError ? err.message : 'Server error' });
 });
 
-// Cualquier otra ruta: la app de una sola página
+// Any other route: the single-page app
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'index.html')));
 
 module.exports = app;

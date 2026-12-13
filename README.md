@@ -1,76 +1,76 @@
-# Wicha Tennis · Área de miembros
+# Wicha Tennis · Members Area
 
-App web (optimizada para celular) para que el coach cargue todos sus drills, arme las clases por **cancha, horario y categoría**, y que coaches y alumnos entren con **usuario y contraseña** para seguir la práctica desde el teléfono.
+A mobile-first web app where the head coach loads all of their drills, schedules classes by **court, time and group**, and coaches and players sign in with a **username and password** to follow along on their phones.
 
-> Para desarrolladores / Claude: ver **[CLAUDE.md](CLAUDE.md)**.
+> For developers / Claude: see **[CLAUDE.md](CLAUDE.md)**.
 
-## Qué hace
-| | Coach principal | Coach | Alumno |
+## Features
+| | Head coach | Coach | Player |
 |---|:-:|:-:|:-:|
-| Ver agenda del día por canchas (6 canchas) | ✅ | ✅ | — |
-| Crear clases (cancha, horario, coach, categoría, drills) | ✅ | ✅ (las suyas) | — |
-| Cargar / editar drills con fotos y videos | ✅ | ✅ | — |
-| Importar muchos drills desde Excel / Google Sheets | ✅ | — | — |
-| Usuarios, categorías, canchas, horarios del club, backup | ✅ | — | — |
-| Ver sus prácticas y drills | ✅ | ✅ | ✅ (sus categorías) |
-| **Modo práctica**: un drill por pantalla, cronómetro, series y descanso | ✅ | ✅ | ✅ |
+| Today's schedule by court (6 courts) | ✅ | ✅ | — |
+| Create classes (court, time, coach, group, drills) | ✅ | ✅ (their own) | — |
+| Add / edit drills with photos and videos | ✅ | ✅ | — |
+| Import many drills from Excel / Google Sheets | ✅ | — | — |
+| Users, groups, courts, club hours, backup | ✅ | — | — |
+| See their sessions and drills | ✅ | ✅ | ✅ (their groups) |
+| **Practice mode**: one drill per screen, timer, sets and rest | ✅ | ✅ | ✅ |
 
-- Avisa si una cancha o un coach queda **superpuesto** en el mismo horario.
-- Cada drill tiene: objetivo, nivel, duración, **series, repeticiones, descanso**, jugadores, materiales, ubicación en la cancha, **paso a paso, claves técnicas, errores comunes, variantes, fotos y videos** (YouTube, Instagram, Vimeo, TikTok, Drive).
-- Se instala en el celular como una app ("Agregar a pantalla de inicio").
+- Warns when a court or a coach is **double-booked**.
+- Every drill has: objective, level, duration, **sets, reps, rest**, players, equipment, court setup, **step by step, coaching keys, common mistakes, variations, photos and videos** (YouTube, Instagram, Vimeo, TikTok, Google Drive).
+- Installs on a phone like an app ("Add to Home Screen").
 
-## Probarlo en una compu
-Requiere [Node.js](https://nodejs.org) 22.13 o más nuevo.
+## Try it on a computer
+Requires [Node.js](https://nodejs.org) 22.13 or newer.
 ```bash
 npm install
-npm run seed      # opcional: datos de ejemplo
-npm start         # abrir http://localhost:3000
+npm run seed      # optional: sample data
+npm start         # open http://localhost:3000
 ```
-En el primer arranque se crea el usuario `coach` y su contraseña aparece en la consola
-(o definila: `ADMIN_PASSWORD=algoSeguro npm start`). Con `npm run seed` también se crean
-coaches de prueba (`ana`, `bruno`, `carla`, `diego`, `elena`) y `alumno`, todos con contraseña `demo123`.
+On first start the `coach` account is created and its password is printed in the console
+(or set it: `ADMIN_PASSWORD=somethingSafe npm start`). `npm run seed` also creates demo
+coaches (`ana`, `bruno`, `carla`, `diego`, `elena`) and a `player`, all with password `demo123`.
 
-**Primeros pasos del coach:** Club → revisar horarios y canchas → Categorías → Usuarios (crear los 6 coaches y los alumnos) → Drills (cargar o importar) → Hoy → **+** para crear clases.
+**Head coach first steps:** Club → check hours and courts → Groups → Users (create the 6 coaches and the players) → Drills (add or import) → Today → **+** to create classes.
 
-## Publicarlo (para que entren desde el celular)
-Necesita un hosting de Node con **disco persistente** (ahí viven la base y las fotos).
+## Deploy it (so everyone can use it from their phones)
+It needs a Node host with a **persistent disk** (that's where the database and photos live).
 
-### Opción A — Render (recomendada, ~USD 7–8/mes)
-1. Subir este proyecto a un repositorio de GitHub.
-2. En [render.com](https://render.com): **New → Blueprint** → elegir el repo. Usa `render.yaml` (crea el servicio y un disco de 1 GB).
-3. En *Environment*, definir `ADMIN_PASSWORD` antes del primer deploy.
-4. Abrir la URL que da Render y entrar con `coach`.
+### Option A — Render (recommended, ~US$7–8/month)
+1. Push this project to a GitHub repository.
+2. On [render.com](https://render.com): **New → Blueprint** → pick the repo. It uses `render.yaml` (creates the service and a 1 GB disk).
+3. Set `ADMIN_PASSWORD` when Render asks for it.
+4. Open the URL Render gives you and sign in as `coach`.
 
-### Opción B — Railway / Fly.io / VPS
-Hay un `Dockerfile`. Montar un volumen en `/data` (la imagen ya usa `DATA_DIR=/data`).
+### Option B — Railway / Fly.io / a VPS
+There's a `Dockerfile`. Mount a volume at `/data` (the image already uses `DATA_DIR=/data`).
 
-### Conectarlo a wichatennis.com
-1. En Render (Settings → Custom Domains) agregar `miembros.wichatennis.com`.
-2. En el DNS del dominio crear el registro **CNAME** `miembros` → la dirección que indica Render.
-3. En el sitio actual agregar un botón o ítem de menú **"Members Login"** que lleve a `https://miembros.wichatennis.com`:
-   - **WordPress**: Apariencia → Menús → Enlaces personalizados.
-   - **Wix**: Menú del sitio → Agregar → Link → Dirección web.
-   - **Squarespace**: Páginas → + → Link.
-   - **GoDaddy**: editar el menú → agregar link externo.
+### Connect it to the existing website
+1. In Render (Settings → Custom Domains) add `members.wichatennis.com`.
+2. In the domain's DNS, create a **CNAME** record `members` → the address Render shows.
+3. On the current website add a **"Members Login"** button or menu item linking to `https://members.wichatennis.com`:
+   - **WordPress**: Appearance → Menus → Custom Links.
+   - **Wix**: Site Menu → Add → Link → Web address.
+   - **Squarespace**: Pages → + → Link.
+   - **GoDaddy**: edit the menu → add an external link.
 
-(También se puede incrustar en una página con `<iframe>`, definiendo `FRAME_ANCESTORS=https://wichatennis.com`, pero en celulares funciona mejor el link directo.)
+(It can also be embedded in a page with an `<iframe>` by setting `FRAME_ANCESTORS=https://wichatennis.com`, but a direct link works better on phones.)
 
-## Variables de entorno
-| Variable | Para qué |
+## Environment variables
+| Variable | Purpose |
 |---|---|
-| `PORT` | Puerto (por defecto 3000) |
-| `DATA_DIR` | Carpeta de la base y las fotos (por defecto `./data`). **Debe ser un disco persistente.** |
-| `ADMIN_USER`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Coach principal inicial (solo si la base está vacía) |
-| `APP_NAME` | Nombre inicial de la app (después se cambia en Club) |
-| `COURTS` | Cantidad inicial de canchas (por defecto 6) |
-| `NODE_ENV=production` | Cookies seguras (requiere HTTPS) |
-| `FRAME_ANCESTORS` | Dominios que pueden mostrarla en un iframe |
+| `PORT` | Port (default 3000) |
+| `DATA_DIR` | Folder for the database and photos (default `./data`). **Must be a persistent disk.** |
+| `ADMIN_USER`, `ADMIN_PASSWORD`, `ADMIN_NAME` | Initial head coach (only when the database is empty) |
+| `APP_NAME` | Initial app name (can be changed later in Club) |
+| `COURTS` | Initial number of courts (default 6) |
+| `NODE_ENV=production` | Secure cookies (requires HTTPS) |
+| `FRAME_ANCESTORS` | Domains allowed to show it in an iframe |
 
 ## Backups
-Club → **Backup** descarga los datos en JSON. Para un backup completo (con fotos), copiar la carpeta `DATA_DIR`.
+Club → **Backup** downloads the data as JSON. For a full backup (including photos), copy the `DATA_DIR` folder.
 
-## Seguir desarrollándolo con Claude
-1. Tener el proyecto en GitHub (o descomprimir el .zip).
-2. Abrir la carpeta con **Claude Code** (claude.ai/code, la app de escritorio o la terminal).
-3. Claude lee `CLAUDE.md` y ya conoce el proyecto. Pedile cambios en lenguaje normal, ej.: *"agregá asistencia de alumnos a cada clase"*.
-4. Pedile que corra `npm test` después de cada cambio.
+## Keep building it with Claude
+1. Get the project from GitHub (or unzip the .zip).
+2. Open the folder with **Claude Code** (claude.ai/code, the desktop app or the terminal).
+3. Claude reads `CLAUDE.md` and already knows the project. Ask for changes in plain language, e.g. *"add player attendance to each class"*.
+4. Ask it to run `npm test` after every change.

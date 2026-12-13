@@ -1,4 +1,4 @@
-// Núcleo compartido: estado, llamadas a la API, helpers de HTML, fechas y videos.
+// Shared core: state, API calls, HTML helpers, dates and videos.
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 export const app = document.getElementById('app');
@@ -6,17 +6,17 @@ export const app = document.getElementById('app');
 export const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const lines = (t) => String(t || '').split('\n').map((s) => s.trim()).filter(Boolean);
 
-export const LEVELS = { todos: 'Todos los niveles', principiante: 'Principiante', intermedio: 'Intermedio', avanzado: 'Avanzado', competencia: 'Competencia' };
-export const ROLES = { coach: 'Coach principal', subcoach: 'Coach', student: 'Alumno' };
+export const LEVELS = { all: 'All levels', beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced', competition: 'Competition' };
+export const ROLES = { coach: 'Head coach', subcoach: 'Coach', student: 'Player' };
 
-export const state = { me: null, categories: [], settings: null, coaches: [] };
+export const state = { me: null, categories: [], settings: null };
 export const isStaff = () => !!state.me && ['coach', 'subcoach'].includes(state.me.role);
 export const isCoach = () => !!state.me && state.me.role === 'coach';
 
-// Función de limpieza de la vista actual (timers, wake lock…). El router la llama al cambiar de pantalla.
+// Cleanup for the current view (timers, wake lock…). The router calls it when the screen changes.
 let cleanupFn = null;
 export const onLeave = (fn) => { cleanupFn = fn; };
-export const runCleanup = () => { if (cleanupFn) { try { cleanupFn(); } catch { /* nada */ } cleanupFn = null; } };
+export const runCleanup = () => { if (cleanupFn) { try { cleanupFn(); } catch { /* ignore */ } cleanupFn = null; } };
 
 export function go(hash) {
   if (location.hash !== hash) location.hash = hash;
@@ -32,7 +32,7 @@ export async function api(method, url, body) {
   });
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && state.me) { state.me = null; go('#/login'); }
-  if (!res.ok) throw new Error(data.error || 'Error inesperado. Revisá tu conexión.');
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Check your connection.');
   return data;
 }
 
@@ -44,22 +44,36 @@ export function toast(msg, err = false) {
   toast.t = setTimeout(() => t.classList.add('hidden'), err ? 5000 : 2500);
 }
 
-// ---------- Fechas (siempre en hora local del dispositivo) ----------
+// ---------- Dates (always in the device's local time) ----------
+const LOCALE = 'en-US';
 export const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const parseISO = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 export const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-export const mondayOf = (d) => addDays(d, -((d.getDay() + 6) % 7));
+export const weekStart = (d) => addDays(d, -d.getDay()); // weeks start on Sunday
 export const today = () => iso(new Date());
-export const fmtDay = (s) => parseISO(s).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
-export const fmtDayShort = (s) => parseISO(s).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' });
-export const fmtShort = (d) => d.toLocaleDateString('es', { day: 'numeric', month: 'short' });
+export const fmtDay = (s) => parseISO(s).toLocaleDateString(LOCALE, { weekday: 'long', month: 'long', day: 'numeric' });
+export const fmtDayShort = (s) => parseISO(s).toLocaleDateString(LOCALE, { weekday: 'short', month: 'short', day: 'numeric' });
+export const fmtShort = (d) => d.toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' });
 export const toMin = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 export const fromMin = (n) => `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
-export const fmtTime = (t) => (t === '24:00' ? '00:00' : t || '');
-export const timeRange = (p) => (p.start_time ? `${fmtTime(p.start_time)}–${fmtTime(p.end_time)}` : '');
+// "17:30" -> "5:30 PM"; short: "17:00" -> "5 PM"
+export const fmtTime = (t, short = false) => {
+  if (!t) return '';
+  const [h, m] = t.split(':').map(Number);
+  const ap = h % 24 < 12 ? 'AM' : 'PM';
+  return short && m === 0 ? `${h % 12 || 12} ${ap}` : `${h % 12 || 12}:${String(m).padStart(2, '0')} ${ap}`;
+};
+export const timeRange = (p) => (p.start_time ? `${fmtTime(p.start_time)} – ${fmtTime(p.end_time)}` : '');
+// Compact range for tight spaces: "5–6 PM", "5:30–7 PM", "11 AM–12:30 PM"
+export const timeRangeShort = (p) => {
+  if (!p.start_time) return '';
+  const a = fmtTime(p.start_time, true); const b = fmtTime(p.end_time, true);
+  return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)}–${b}` : `${a}–${b}`;
+};
 export const fmtClock = (sec) => `${Math.floor(sec / 60)}:${String(Math.max(0, sec) % 60).padStart(2, '0')}`;
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// ---------- Categorías / canchas / coaches ----------
+// ---------- Groups (categories) / courts ----------
 export const catName = (id) => (state.categories.find((c) => c.id === id) || {}).name || '';
 export const catTags = (ids) => (ids || []).map((id) => `<span class="tag">${esc(catName(id))}</span>`).join('');
 export const options = (list, sel, empty, label = (x) => x.name) =>
@@ -68,7 +82,7 @@ export const options = (list, sel, empty, label = (x) => x.name) =>
 export const catOptions = (sel, empty) => options(state.categories, sel, empty);
 export const catChecks = (name, selected = []) => (state.categories.length
   ? `<div class="checks">${state.categories.map((c) => `<label><input type="checkbox" name="${name}" value="${c.id}" ${selected.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>`
-  : `<p class="muted small">Todavía no hay categorías. ${isCoach() ? '<a href="#/categorias">Crear categorías</a>' : ''}</p>`);
+  : `<p class="muted small">No groups yet. ${isCoach() ? '<a href="#/groups">Create groups</a>' : ''}</p>`);
 export const checked = (form, name) => $$(`input[name="${name}"]:checked`, form).map((i) => Number(i.value));
 export const activeCourts = () => (state.settings?.courts || []).filter((c) => c.active);
 
@@ -87,18 +101,19 @@ export function videoEmbed(url) {
   return null;
 }
 
-// Lista de videos: botón que carga el reproductor solo al tocarlo (ahorra datos en el celular).
+// Video list: a button that only loads the player when tapped (saves mobile data).
 export function videosHtml(videos) {
   const list = lines(videos);
   if (!list.length) return '';
+  const n = (i) => (list.length > 1 ? ` ${i + 1}` : '');
   return `<div class="videos">${list.map((url, i) => {
     const e = videoEmbed(url);
     return e
-      ? `<div class="video-slot" data-src="${esc(e.src)}" data-vertical="${e.vertical ? 1 : ''}"><button type="button" class="secondary video-load">▶ Ver video ${list.length > 1 ? i + 1 : ''} (${e.label})</button></div>`
-      : `<a class="btn secondary" href="${esc(url)}" target="_blank" rel="noopener">▶ Abrir video ${list.length > 1 ? i + 1 : ''}</a>`;
+      ? `<div class="video-slot" data-src="${esc(e.src)}" data-vertical="${e.vertical ? 1 : ''}"><button type="button" class="secondary video-load">▶ Watch video${n(i)} (${e.label})</button></div>`
+      : `<a class="btn secondary" href="${esc(url)}" target="_blank" rel="noopener">▶ Open video${n(i)}</a>`;
   }).join('')}</div>`;
 }
-// Se registra una sola vez (main.js) sobre document.
+// Registered once (main.js) on document.
 export function bindVideos() {
   document.addEventListener('click', (e) => {
     const b = e.target.closest('.video-load');
@@ -109,13 +124,13 @@ export function bindVideos() {
   });
 }
 
-// Dosificación de un drill: "3 series × 10 · 45 s descanso · 12 min"
+// Drill dosage: "3 sets × 10 · 45 s rest · 12 min"
 export function dosage({ sets, reps, rest_sec, minutes }) {
   const parts = [];
-  if (sets && reps) parts.push(`${sets} series × ${esc(reps)}`);
-  else if (sets) parts.push(`${sets} series`);
+  if (sets && reps) parts.push(`${sets} sets × ${esc(reps)}`);
+  else if (sets) parts.push(plural(sets, 'set'));
   else if (reps) parts.push(esc(reps));
-  if (rest_sec) parts.push(`${rest_sec >= 60 && rest_sec % 60 === 0 ? rest_sec / 60 + ' min' : rest_sec + ' s'} descanso`);
+  if (rest_sec) parts.push(`${rest_sec >= 60 && rest_sec % 60 === 0 ? rest_sec / 60 + ' min' : rest_sec + ' s'} rest`);
   if (minutes) parts.push(`${minutes} min`);
   return parts.join(' · ');
 }

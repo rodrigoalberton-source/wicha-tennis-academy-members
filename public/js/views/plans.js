@@ -1,52 +1,53 @@
-// Clases / planes: ver, crear/editar y "modo práctica" para seguir en la cancha desde el celular.
+// Classes: view, create/edit, and "practice mode" to follow along on court from a phone.
 import {
   $, app, esc, api, go, toast, state, isStaff, LEVELS, catOptions, options, iso, parseISO, addDays, today, fmtDay,
-  toMin, fromMin, timeRange, activeCourts, dosage, fmtClock, onLeave,
+  toMin, fromMin, timeRange, dosage, fmtClock, onLeave, plural,
 } from '../core.js';
 import { drillDetailHtml } from './drills.js';
 
+// Effective values for a drill inside a class (class overrides → drill defaults)
 const eff = (d) => ({ minutes: d.minutes ?? d.duration_min, sets: d.sets ?? d.drill_sets, reps: d.reps || d.drill_reps, rest_sec: d.rest_sec });
 
-// ---------- Ver clase ----------
+// ---------- View class ----------
 export async function viewPlan(id) {
   const p = await api('GET', `/api/plans/${id}`);
   const total = p.drills.reduce((s, d) => s + (eff(d).minutes || 0), 0);
   app.innerHTML = `
-    <a href="${isStaff() ? `#/?fecha=${p.date}` : '#/'}" class="back">‹ Agenda</a>
+    <a href="${isStaff() ? `#/?date=${p.date}` : '#/'}" class="back">‹ Schedule</a>
     <h1>${esc(p.title || p.category_name)}</h1>
     <div class="card plan-head">
       <p>📅 <strong>${esc(fmtDay(p.date))}</strong>${p.start_time ? ` · 🕐 ${timeRange(p)}` : ''}</p>
       <p>${p.court_name ? `🎾 ${esc(p.court_name)} · ` : ''}<span class="tag">${esc(p.category_name)}</span></p>
       ${p.coach_name ? `<p>👤 Coach: ${esc(p.coach_name)}</p>` : ''}
-      ${total ? `<p class="total">${p.drills.length} drills · ${total} min</p>` : ''}
+      ${total ? `<p class="total">${plural(p.drills.length, 'drill')} · ${total} min</p>` : ''}
     </div>
     ${p.notes ? `<div class="note">${esc(p.notes)}</div>` : ''}
-    ${p.drills.length ? `<a class="btn big start" href="#/plan/${p.id}/practica">▶ Empezar práctica</a>` : ''}
+    ${p.drills.length ? `<a class="btn big start" href="#/plan/${p.id}/practice">▶ Start practice</a>` : ''}
     <h2>Drills</h2>
     ${p.drills.length ? `<ol class="steps">${p.drills.map((d) => `
       <li class="card"><a class="card-link" href="#/drill/${d.drill_id}">
         <div class="row spread"><strong>${esc(d.title)}</strong><span class="muted small">${eff(d).minutes ? eff(d).minutes + ' min' : ''}</span></div>
         <div class="small">${dosage({ ...eff(d), minutes: null })}</div>
         ${d.notes ? `<div class="note small">${esc(d.notes)}</div>` : ''}</a>
-      </li>`).join('')}</ol>` : '<p class="muted">Esta clase todavía no tiene drills.</p>'}
+      </li>`).join('')}</ol>` : '<p class="muted">This class has no drills yet.</p>'}
     ${p.can_edit ? `<div class="row actions">
-      <a class="btn" href="#/plan/${p.id}/edit">Editar</a>
-      <button class="secondary" id="dup">Duplicar</button>
-      <button class="danger" id="del">Borrar</button></div>` : ''}
-    ${isStaff() && !p.can_edit ? `<p class="actions"><button class="secondary" id="dup">Duplicar</button></p>` : ''}
-    ${isStaff() ? `<p class="muted small">Creado por ${esc(p.created_by_name || '—')}</p>` : ''}`;
+      <a class="btn" href="#/plan/${p.id}/edit">Edit</a>
+      <button class="secondary" id="dup">Duplicate</button>
+      <button class="danger" id="del">Delete</button></div>` : ''}
+    ${isStaff() && !p.can_edit ? '<p class="actions"><button class="secondary" id="dup">Duplicate</button></p>' : ''}
+    ${isStaff() ? `<p class="muted small">Created by ${esc(p.created_by_name || '—')}</p>` : ''}`;
   $('#dup')?.addEventListener('click', async () => {
-    const date = prompt('¿Para qué fecha? (AAAA-MM-DD)\nSe copia con la misma cancha, horario y coach.', iso(addDays(parseISO(p.date), 7)));
+    const date = prompt('Copy to which date? (YYYY-MM-DD)\nSame court, time and coach.', iso(addDays(parseISO(p.date), 7)));
     if (!date) return;
-    try { const n = await api('POST', `/api/plans/${p.id}/duplicate`, { date }); toast('Clase duplicada'); go(`#/plan/${n.id}`); } catch (e) { toast(e.message, true); }
+    try { const n = await api('POST', `/api/plans/${p.id}/duplicate`, { date }); toast('Class duplicated'); go(`#/plan/${n.id}`); } catch (e) { toast(e.message, true); }
   });
   $('#del')?.addEventListener('click', async () => {
-    if (!confirm('¿Borrar esta clase?')) return;
-    await api('DELETE', `/api/plans/${p.id}`); toast('Clase borrada'); go(`#/?fecha=${p.date}`);
+    if (!confirm('Delete this class?')) return;
+    await api('DELETE', `/api/plans/${p.id}`); toast('Class deleted'); go(`#/?date=${p.date}`);
   });
 }
 
-// ---------- Crear / editar clase ----------
+// ---------- Create / edit class ----------
 export async function viewPlanForm(id, q) {
   if (!isStaff()) return go('#/');
   const s = state.settings;
@@ -54,13 +55,13 @@ export async function viewPlanForm(id, q) {
   const [plan, drills, coaches] = await Promise.all([
     id ? api('GET', `/api/plans/${id}`) : {
       date: q.date || today(), start_time: q.start || '', end_time: q.start ? fromMin(Math.min(1440, toMin(q.start) + slot)) : '',
-      court_id: q.court || '', coach_id: state.me.id, category_id: q.cat || '', title: '', notes: '', drills: [],
+      court_id: q.court || '', coach_id: state.me.id, category_id: q.group || '', title: '', notes: '', drills: [],
     },
     api('GET', '/api/drills'),
     api('GET', '/api/coaches'),
   ]);
   if (!state.categories.length) {
-    app.innerHTML = `<div class="card">Primero hay que crear al menos una categoría. ${state.me.role === 'coach' ? '<a href="#/categorias">Crear categorías</a>' : 'Pedíselo al coach principal.'}</div>`;
+    app.innerHTML = `<div class="card">You need at least one group first. ${state.me.role === 'coach' ? '<a href="#/groups">Create groups</a>' : 'Ask the head coach to create one.'}</div>`;
     return;
   }
   const selected = plan.drills.map((d) => ({ drill_id: d.drill_id, minutes: d.minutes ?? '', sets: d.sets ?? '', reps: d.reps || '', notes: d.notes || '' }));
@@ -68,32 +69,32 @@ export async function viewPlanForm(id, q) {
   const courts = (s.courts || []).filter((c) => c.active || c.id === plan.court_id);
 
   app.innerHTML = `
-    <a href="${id ? `#/plan/${id}` : '#/'}" class="back">‹ Cancelar</a>
-    <h1>${id ? 'Editar clase' : 'Nueva clase'}</h1>
+    <a href="${id ? `#/plan/${id}` : '#/'}" class="back">‹ Cancel</a>
+    <h1>${id ? 'Edit class' : 'New class'}</h1>
     <form id="f" class="stack">
-      <fieldset class="card fields"><legend>Cuándo y dónde</legend>
-        <div class="full"><label>Fecha</label><input type="date" name="date" value="${esc(plan.date)}" required></div>
-        <div><label>Desde</label><input type="time" name="start_time" value="${esc(plan.start_time || '')}" step="300"></div>
-        <div><label>Hasta</label><input type="time" name="end_time" value="${esc(plan.end_time === '24:00' ? '23:59' : plan.end_time || '')}" step="300"></div>
-        <div><label>Cancha</label><select name="court_id">${options(courts, plan.court_id, 'Sin cancha')}</select></div>
-        <div><label>Coach</label><select name="coach_id">${options(coaches, plan.coach_id, 'Sin asignar')}</select></div>
-        <div class="full"><label>Categoría / grupo</label><select name="category_id" required>${catOptions(plan.category_id, 'Elegí…')}</select></div>
-        <div class="full"><label>Título (opcional)</label><input name="title" value="${esc(plan.title)}" placeholder="Ej: Derecha cruzada + saque"></div>
-        <div class="full"><label>Notas para el grupo (opcional)</label><textarea name="notes" rows="2" placeholder="Foco del día, qué traer…">${esc(plan.notes)}</textarea></div>
+      <fieldset class="card fields"><legend>When & where</legend>
+        <div class="full"><label>Date</label><input type="date" name="date" value="${esc(plan.date)}" required></div>
+        <div><label>From</label><input type="time" name="start_time" value="${esc(plan.start_time || '')}" step="300"></div>
+        <div><label>To</label><input type="time" name="end_time" value="${esc(plan.end_time === '24:00' ? '23:59' : plan.end_time || '')}" step="300"></div>
+        <div><label>Court</label><select name="court_id">${options(courts, plan.court_id, 'No court')}</select></div>
+        <div><label>Coach</label><select name="coach_id">${options(coaches, plan.coach_id, 'Unassigned')}</select></div>
+        <div class="full"><label>Group</label><select name="category_id" required>${catOptions(plan.category_id, 'Choose…')}</select></div>
+        <div class="full"><label>Title (optional)</label><input name="title" value="${esc(plan.title)}" placeholder="e.g. Crosscourt forehand + serve"></div>
+        <div class="full"><label>Notes for the group (optional)</label><textarea name="notes" rows="2" placeholder="Focus of the day, what to bring…">${esc(plan.notes)}</textarea></div>
       </fieldset>
       <fieldset class="card"><legend>Drills <span class="total" id="total"></span></legend>
         <div id="sel"></div>
-        <h3>Agregar drills</h3>
-        <div class="filters two"><input id="pq" type="search" placeholder="Buscar drill…"><select id="pcat">${catOptions(plan.category_id, 'Todas las categorías')}</select></div>
+        <h3>Add drills</h3>
+        <div class="filters two"><input id="pq" type="search" placeholder="Search drills…"><select id="pgrp">${catOptions(plan.category_id, 'All groups')}</select></div>
         <div class="picker" id="picker"></div>
-        ${drills.length ? '' : '<p class="muted small">No hay drills cargados. <a href="#/drill/new">Cargar el primero</a></p>'}
+        ${drills.length ? '' : '<p class="muted small">No drills yet. <a href="#/drill/new">Add the first one</a></p>'}
       </fieldset>
       <p class="error" id="err"></p>
-      <div class="row sticky-actions"><button type="submit">Guardar clase</button></div>
+      <div class="row sticky-actions"><button type="submit">Save class</button></div>
     </form>`;
 
   const form = $('#f');
-  // Al elegir hora de inicio, completa la de fin con la duración de turno por defecto
+  // When a start time is picked, fill in the end time using the default slot length
   form.start_time.addEventListener('change', () => {
     if (form.start_time.value && (!form.end_time.value || form.end_time.value <= form.start_time.value)) {
       form.end_time.value = fromMin(Math.min(1439, toMin(form.start_time.value) + slot));
@@ -104,28 +105,28 @@ export async function viewPlanForm(id, q) {
 
   function renderSelected() {
     $('#sel').innerHTML = selected.length ? selected.map((x, i) => {
-      const d = byId[x.drill_id] || { title: '(drill borrado)' };
+      const d = byId[x.drill_id] || { title: '(deleted drill)' };
       return `<div class="card sel-drill" data-i="${i}">
         <div class="row spread"><strong>${i + 1}. ${esc(d.title)}</strong>
-          <div class="row nowrap"><button type="button" class="icon" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Subir">↑</button>
-          <button type="button" class="icon" data-act="down" ${i === selected.length - 1 ? 'disabled' : ''} aria-label="Bajar">↓</button>
-          <button type="button" class="icon" data-act="rm" aria-label="Quitar">✕</button></div></div>
+          <div class="row nowrap"><button type="button" class="icon" data-act="up" ${i === 0 ? 'disabled' : ''} aria-label="Move up">↑</button>
+          <button type="button" class="icon" data-act="down" ${i === selected.length - 1 ? 'disabled' : ''} aria-label="Move down">↓</button>
+          <button type="button" class="icon" data-act="rm" aria-label="Remove">✕</button></div></div>
         <div class="fields three">
           <div><label>Min</label><input type="number" inputmode="numeric" min="0" data-f="minutes" value="${esc(x.minutes)}" placeholder="${esc(d.duration_min ?? '')}"></div>
-          <div><label>Series</label><input type="number" inputmode="numeric" min="0" data-f="sets" value="${esc(x.sets)}" placeholder="${esc(d.sets ?? '')}"></div>
+          <div><label>Sets</label><input type="number" inputmode="numeric" min="0" data-f="sets" value="${esc(x.sets)}" placeholder="${esc(d.sets ?? '')}"></div>
           <div><label>Reps</label><input data-f="reps" value="${esc(x.reps)}" placeholder="${esc(d.reps || '')}"></div>
-          <div class="full"><input data-f="notes" value="${esc(x.notes)}" placeholder="Indicaciones para hoy (opcional)"></div>
+          <div class="full"><input data-f="notes" value="${esc(x.notes)}" placeholder="Instructions for today (optional)"></div>
         </div>
       </div>`;
-    }).join('') : '<p class="muted">Todavía no agregaste drills. Elegilos de la lista de abajo.</p>';
+    }).join('') : '<p class="muted">No drills added yet. Pick them from the list below.</p>';
     showTotal();
   }
   function renderPicker() {
     const text = $('#pq').value.toLowerCase();
-    const c = Number($('#pcat').value);
-    const list = drills.filter((d) => (!text || d.title.toLowerCase().includes(text) || (d.objective || '').toLowerCase().includes(text)) && (!c || d.categories.includes(c)));
+    const g = Number($('#pgrp').value);
+    const list = drills.filter((d) => (!text || d.title.toLowerCase().includes(text) || (d.objective || '').toLowerCase().includes(text)) && (!g || d.categories.includes(g)));
     $('#picker').innerHTML = list.map((d) => `<button type="button" data-add="${d.id}"><span>+ ${esc(d.title)} <span class="tag level">${esc(LEVELS[d.level] || d.level)}</span></span><span class="muted small">${d.duration_min ? d.duration_min + ' min' : ''}</span></button>`).join('')
-      || '<p class="muted small center">No hay drills con ese filtro.</p>';
+      || '<p class="muted small center">No drills match that filter.</p>';
   }
   $('#sel').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act]'); if (!b) return;
@@ -143,11 +144,11 @@ export async function viewPlanForm(id, q) {
   $('#picker').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-add]'); if (!b) return;
     selected.push({ drill_id: Number(b.dataset.add), minutes: '', sets: '', reps: '', notes: '' });
-    renderSelected(); toast(`Agregado: ${byId[b.dataset.add].title}`);
+    renderSelected(); toast(`Added: ${byId[b.dataset.add].title}`);
   });
   $('#pq').addEventListener('input', renderPicker);
-  $('#pcat').addEventListener('change', renderPicker);
-  form.category_id.addEventListener('change', () => { $('#pcat').value = form.category_id.value; renderPicker(); });
+  $('#pgrp').addEventListener('change', renderPicker);
+  form.category_id.addEventListener('change', () => { $('#pgrp').value = form.category_id.value; renderPicker(); });
   renderSelected(); renderPicker();
 
   form.addEventListener('submit', async (e) => {
@@ -161,12 +162,12 @@ export async function viewPlanForm(id, q) {
     };
     try {
       const r = await api(id ? 'PUT' : 'POST', id ? `/api/plans/${id}` : '/api/plans', body);
-      toast('Clase guardada'); go(`#/plan/${r.id}`);
+      toast('Class saved'); go(`#/plan/${r.id}`);
     } catch (err) { $('#err').textContent = err.message; $('#err').scrollIntoView({ block: 'center' }); }
   });
 }
 
-// ---------- Modo práctica (pantalla completa, un drill por vez) ----------
+// ---------- Practice mode (full screen, one drill at a time) ----------
 export async function viewPractice(id) {
   const p = await api('GET', `/api/plans/${id}`);
   const details = await Promise.all(p.drills.map((d) => api('GET', `/api/drills/${d.drill_id}`)));
@@ -174,14 +175,14 @@ export async function viewPractice(id) {
   let idx = Math.min(Number(localStorage.getItem(key)) || 0, p.drills.length - 1);
   document.body.classList.add('practice');
 
-  // Mantener la pantalla encendida mientras se practica
+  // Keep the screen on while practicing
   let wakeLock = null;
-  const lock = async () => { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* no soportado */ } };
+  const lock = async () => { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* not supported */ } };
   const onVis = () => { if (document.visibilityState === 'visible') lock(); };
   lock();
   document.addEventListener('visibilitychange', onVis);
 
-  // Cronómetro (cuenta regresiva) + descanso entre series
+  // Countdown timer + rest between sets
   let audio = null;
   const beep = () => {
     navigator.vibrate?.([300, 150, 300]);
@@ -192,7 +193,7 @@ export async function viewPractice(id) {
         o.frequency.value = 880; o.connect(g); g.connect(audio.destination);
         g.gain.setValueAtTime(0.3, audio.currentTime + t); o.start(audio.currentTime + t); o.stop(audio.currentTime + t + 0.2);
       });
-    } catch { /* sin audio */ }
+    } catch { /* no audio */ }
   };
   const timer = { total: 0, left: 0, endAt: 0, running: false };
   const rest = { left: 0, endAt: 0, on: false };
@@ -222,7 +223,7 @@ export async function viewPractice(id) {
     const el = $('#clock'); if (!el) return;
     el.textContent = fmtClock(timer.left);
     el.classList.toggle('over', timer.left === 0 && timer.total > 0);
-    $('#tplay').textContent = timer.running ? '❚❚ Pausa' : (timer.left === timer.total ? '▶ Empezar' : '▶ Seguir');
+    $('#tplay').textContent = timer.running ? '❚❚ Pause' : (timer.left === timer.total ? '▶ Start' : '▶ Resume');
   }
   function paintRest() {
     const el = $('#rest'); if (!el) return;
@@ -232,7 +233,7 @@ export async function viewPractice(id) {
   function paintSets(sets) {
     const el = $('#sets'); if (!el) return;
     el.innerHTML = [...Array(sets)].map((_, i) => `<button type="button" class="set ${i < done ? 'done' : ''}" data-set="${i + 1}">${i + 1}</button>`).join('');
-    $('#setlabel').textContent = done >= sets ? '¡Series completas!' : `Serie ${done + 1} de ${sets}`;
+    $('#setlabel').textContent = done >= sets ? 'All sets done!' : `Set ${done + 1} of ${sets}`;
   }
 
   function render() {
@@ -244,23 +245,23 @@ export async function viewPractice(id) {
     rest.on = false; done = 0;
     app.innerHTML = `
       <div class="pr-top">
-        <a href="#/plan/${p.id}" class="pr-close" aria-label="Salir">✕</a>
+        <a href="#/plan/${p.id}" class="pr-close" aria-label="Exit">✕</a>
         <div class="pr-progress"><div id="bar"></div></div>
         <span class="pr-count">${idx + 1}/${p.drills.length}</span>
       </div>
       <h1 class="pr-title">${esc(d.title)}</h1>
       ${timer.total ? `<div class="pr-timer card">
         <div id="clock" class="clock">${fmtClock(timer.left)}</div>
-        <div class="row center-row"><button type="button" id="tplay" class="big"></button><button type="button" id="treset" class="secondary">↺</button>
+        <div class="row center-row"><button type="button" id="tplay" class="big"></button><button type="button" id="treset" class="secondary" aria-label="Reset">↺</button>
           <button type="button" id="tplus" class="secondary">+1 min</button></div>
       </div>` : ''}
       ${e.sets ? `<div class="pr-sets card"><div class="row spread"><strong id="setlabel"></strong><span class="muted small">${dosage({ ...e, minutes: null, sets: null }) || ''}</span></div>
         <div id="sets" class="sets"></div>
-        <div id="rest" class="rest hidden">Descanso <strong id="restclock"></strong> <button type="button" class="secondary" id="skip">Saltar</button></div></div>` : ''}
+        <div id="rest" class="rest hidden">Rest <strong id="restclock"></strong> <button type="button" class="secondary" id="skip">Skip</button></div></div>` : ''}
       <div class="drill-detail">${drillDetailHtml(det, { minutes: e.minutes, sets: e.sets, reps: e.reps, notes: d.notes })}</div>
       <div class="pr-nav">
-        <button type="button" class="secondary" id="prev" ${idx === 0 ? 'disabled' : ''}>‹ Anterior</button>
-        <button type="button" id="next">${idx === p.drills.length - 1 ? 'Terminar ✓' : 'Siguiente ›'}</button>
+        <button type="button" class="secondary" id="prev" ${idx === 0 ? 'disabled' : ''}>‹ Back</button>
+        <button type="button" id="next">${idx === p.drills.length - 1 ? 'Finish ✓' : 'Next ›'}</button>
       </div>`;
     $('#bar').style.width = `${((idx + 1) / p.drills.length) * 100}%`;
     window.scrollTo(0, 0);
@@ -270,7 +271,7 @@ export async function viewPractice(id) {
         if (timer.running) { timer.running = false; } else {
           if (timer.left === 0) timer.left = timer.total;
           timer.endAt = Date.now() + timer.left * 1000; timer.running = true;
-          audio ||= new AudioContext(); // se habilita el sonido con el toque del usuario
+          audio ||= new AudioContext(); // sound must be enabled from a user tap
         }
         paintTimer();
       });
@@ -291,7 +292,7 @@ export async function viewPractice(id) {
     }
     $('#prev').addEventListener('click', () => { if (idx > 0) { idx--; render(); } });
     $('#next').addEventListener('click', () => {
-      if (idx < p.drills.length - 1) { idx++; render(); } else { localStorage.removeItem(key); toast('¡Práctica terminada! 🎾'); go(`#/plan/${p.id}`); }
+      if (idx < p.drills.length - 1) { idx++; render(); } else { localStorage.removeItem(key); toast('Practice complete! 🎾'); go(`#/plan/${p.id}`); }
     });
   }
   render();
