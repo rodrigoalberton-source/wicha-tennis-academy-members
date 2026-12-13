@@ -10,7 +10,7 @@ export function viewClub() {
   app.innerHTML = `
     <h1>Club</h1>
     <div class="menu-grid">
-      <a class="card card-link" href="#/users"><strong>People</strong><span class="muted small">Coaches & members: contacts, logins, passwords</span></a>
+      <a class="card card-link" href="#/users"><strong>Users</strong><span class="muted small">User management: coaches & members, logins, passwords</span></a>
       <a class="card card-link" href="#/feedback"><strong>Feedback</strong><span class="muted small">Comments from coaches on their classes</span></a>
       <a class="card card-link" href="#/memberships"><strong>Memberships</strong><span class="muted small">Outside members: plans, expiry, renewals</span></a>
       <a class="card card-link" href="#/groups"><strong>Groups</strong><span class="muted small">Academy groups for classes</span></a>

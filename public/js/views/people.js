@@ -76,7 +76,7 @@ export async function viewUsers(q = {}) {
   const newHref = tab === 'members' ? '#/user/new?role=student' : '#/user/new?role=subcoach';
   app.innerHTML = `
     <a href="#/club" class="back">‹ Club</a>
-    <div class="row spread"><h1>People</h1><a class="btn" href="${newHref}">+ New</a></div>
+    <div class="row spread"><h1>Users</h1><a class="btn" href="${newHref}">+ New</a></div>
     <div class="seg">
       <a href="#/users" class="${tab === 'coaches' ? 'on' : ''}">Coaches (${staff.length})</a>
       <a href="#/users?tab=members" class="${tab === 'members' ? 'on' : ''}">Members (${members.length})</a>
@@ -100,7 +100,7 @@ export async function viewUser(id, q = {}) {
   const me = u.id === state.me.id;
   const back = isMember(u) ? '#/users?tab=members' : '#/users';
   app.innerHTML = `
-    <a href="${back}" class="back">‹ People</a>
+    <a href="${back}" class="back">‹ Users</a>
     <div class="card profile-head">
       <span class="avatar big ${u.active ? '' : 'off'}">${esc(initials(u.name))}</span>
       <div><h1>${esc(u.name)}</h1>
@@ -176,7 +176,7 @@ export async function viewUserForm(id, q = {}) {
   const plansFor = plans.filter((p) => p.active || p.id === u.membership_plan_id);
   const me = !isNew && u.id === state.me.id;
   app.innerHTML = `
-    <a href="${isNew ? '#/users' : `#/user/${u.id}`}" class="back">‹ ${isNew ? 'People' : esc(u.name)}</a>
+    <a href="${isNew ? '#/users' : `#/user/${u.id}`}" class="back">‹ ${isNew ? 'Users' : esc(u.name)}</a>
     <h1>${isNew ? 'New person' : 'Edit details'}</h1>
     <form id="uf" class="card fields">
       <div class="full"><label>Full name</label><input name="name" value="${esc(u.name)}" required autocomplete="off"></div>

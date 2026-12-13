@@ -77,7 +77,7 @@ focus (speed, agility, power…) and where (court, gym, outdoor, home). Members 
 - A membership = `membership_plan_id` + `membership_start` + `membership_end` (last day included, checked in Miami time, `CLUB_TZ`).
   When it expires the member can still sign in but sees nothing, plus a banner to renew. `membership_plans.includes` limits the class
   types (private, fitness).
-- Head coach: Club → **Memberships** (plans, active/expiring/expired), People → **Members** tab, member profile → **Renew**
+- Head coach: Club → **Memberships** (plans, active/expiring/expired), Users → **Members** tab, member profile → **Renew**
   (`POST /api/users/:id/renew`, extends by the plan's months). Payments aren't handled yet (price is display only).
 
 ## Coach feedback
@@ -86,7 +86,7 @@ focus (speed, agility, power…) and where (court, gym, outdoor, home). Members 
   Class lists return `comment_count` / `unseen_count` to staff. Members never see comments.
 
 ## Accounts and passwords
-- Club → **People** (head coach only): Coaches and Members tabs with search; each profile has Call / WhatsApp / Text / Email buttons,
+- Club → **Users** (head coach only): Coaches and Members tabs with search; each profile has Call / WhatsApp / Text / Email buttons,
   username, contact details, groups, last sign-in and private notes.
 - Passwords are stored hashed and can never be shown. New accounts and **Reset password** create a temporary password, shown once
   with Copy / WhatsApp / Text / Email buttons. `must_change_password = 1` then forces the user to pick their own on the Profile screen
@@ -135,4 +135,4 @@ Planned URL: `members.wichatennisacademy.com` (Render), linked from the website'
 - [ ] Offline mode (service worker) for courts with poor signal.
 - [ ] Native app with Expo/React Native using the same API.
 - [ ] Clean up orphaned photos (uploaded but never saved to a drill).
-- [ ] Self-service password reset by email (today the head coach resets it from Club → People and sends the temporary password by WhatsApp/text/email).
+- [ ] Self-service password reset by email (today the head coach resets it from Club → Users and sends the temporary password by WhatsApp/text/email).
