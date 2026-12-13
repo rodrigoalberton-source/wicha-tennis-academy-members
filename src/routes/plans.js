@@ -1,7 +1,7 @@
 // Plans / classes: which drills, which day, time, court, coach and group.
 const express = require('express');
-const { db, tx } = require('../db');
-const { HttpError, wrap, str, intOrNull, ids, isDate, isTime, isStaff, TYPES } = require('../util');
+const { db, tx, getSettings } = require('../db');
+const { HttpError, wrap, str, intOrNull, ids, isDate, isTime, isStaff, TYPES, todayISO } = require('../util');
 const { requireAuth, requireStaff, requireRole } = require('../auth');
 const { planVisibility } = require('../access');
 
@@ -112,19 +112,20 @@ router.get('/feedback', headOnly, wrap((req) => ({
     WHERE pc.user_id != ? ORDER BY pc.seen, pc.id DESC LIMIT 100`).all(req.user.id),
 })));
 
-// Makes sure the court and the coach are free at that time.
+// Checks whether the court or the coach is already busy at that time. Returns a warning (it never blocks saving).
 function checkConflicts(id, { date, start_time, end_time, court_id, coach_id }) {
-  if (!start_time || !end_time) return;
+  if (!start_time || !end_time) return null;
   const overlap = `p.date = ? AND p.start_time < ? AND p.end_time > ? AND p.id != ?`;
   const args = [date, end_time, start_time, id || 0];
   if (court_id) {
     const c = db.prepare(`${PLAN_SELECT} WHERE p.court_id = ? AND ${overlap}`).get(court_id, ...args);
-    if (c) throw new HttpError(409, `${c.court_name} is already booked from ${t12(c.start_time)} to ${t12(c.end_time)} (${whoOf(c)}${c.coach_name ? ', ' + c.coach_name : ''}).`);
+    if (c) return (`${c.court_name} is already booked from ${t12(c.start_time)} to ${t12(c.end_time)} (${whoOf(c)}${c.coach_name ? ', ' + c.coach_name : ''}).`);
   }
   if (coach_id) {
     const c = db.prepare(`${PLAN_SELECT} WHERE p.coach_id = ? AND ${overlap}`).get(coach_id, ...args);
-    if (c) throw new HttpError(409, `${c.coach_name} already has a class from ${t12(c.start_time)} to ${t12(c.end_time)}${c.court_name ? ' on ' + c.court_name : ''}.`);
+    if (c) return `${c.coach_name} already has a class from ${t12(c.start_time)} to ${t12(c.end_time)}${c.court_name ? ' on ' + c.court_name : ''}.`;
   }
+  return null;
 }
 
 function savePlan(req, id) {
@@ -146,21 +147,26 @@ function savePlan(req, id) {
     notes: str(b.notes),
   };
   const players = ids(b.players).slice(0, 40);
+  // A class can be saved with just a date (even that defaults to today): the head coach fills in the rest later.
+  if (!v.date) v.date = todayISO();
   if (!isDate(v.date)) throw new HttpError(400, 'Please pick a valid date');
-  if ((v.start_time || v.end_time) && !(isTime(v.start_time) && isTime(v.end_time))) throw new HttpError(400, 'Please fill in both start and end time');
-  if (v.start_time && v.start_time >= v.end_time) throw new HttpError(400, 'End time must be after start time');
-  if (v.category_id && !db.prepare('SELECT 1 FROM categories WHERE id = ?').get(v.category_id)) throw new HttpError(400, 'Please pick a group');
-  if (v.type === 'academy' && !v.category_id) throw new HttpError(400, 'Please pick a group');
-  if (v.type === 'private' && !players.length) throw new HttpError(400, 'Please add at least one player');
-  if (v.type === 'fitness' && !v.category_id && !players.length) throw new HttpError(400, 'Please pick a group or add players');
+  if (v.start_time && !isTime(v.start_time)) v.start_time = null;
+  if (v.end_time && !isTime(v.end_time)) v.end_time = null;
+  if (!v.start_time) v.end_time = null; // an end time alone means nothing
+  if (v.start_time && (!v.end_time || v.end_time <= v.start_time)) { // no (or a wrong) end time: one slot long
+    const [h, m] = v.start_time.split(':').map(Number);
+    const e = Math.min(24 * 60, h * 60 + m + (getSettings().slot_minutes || 60));
+    v.end_time = `${String(Math.floor(e / 60)).padStart(2, '0')}:${String(e % 60).padStart(2, '0')}`;
+  }
+  if (v.category_id && !db.prepare('SELECT 1 FROM categories WHERE id = ?').get(v.category_id)) v.category_id = null;
   const okPlayer = db.prepare("SELECT 1 FROM users WHERE id = ? AND role = 'student'");
-  if (players.some((pid) => !okPlayer.get(pid))) throw new HttpError(400, 'One of the players doesn’t exist');
-  if (v.court_id && !db.prepare('SELECT 1 FROM courts WHERE id = ?').get(v.court_id)) throw new HttpError(400, 'Invalid court');
+  if (players.some((pid) => !okPlayer.get(pid))) throw new HttpError(400, 'One of the members doesn’t exist');
+  if (v.court_id && !db.prepare('SELECT 1 FROM courts WHERE id = ?').get(v.court_id)) v.court_id = null;
   if (v.coach_id && !db.prepare("SELECT 1 FROM users WHERE id = ? AND role IN ('coach','subcoach')").get(v.coach_id)) throw new HttpError(400, 'Invalid coach');
   const drills = Array.isArray(b.drills) ? b.drills.slice(0, 60) : [];
 
   return tx(() => {
-    checkConflicts(id, v);
+    const warning = checkConflicts(id, v);
     if (id) {
       db.prepare(`UPDATE plans SET type=?, date=?, start_time=?, end_time=?, court_id=?, coach_id=?, category_id=?, location=?, title=?, notes=? WHERE id=?`)
         .run(v.type, v.date, v.start_time, v.end_time, v.court_id, v.coach_id, v.category_id, v.location, v.title, v.notes, id);
@@ -178,7 +184,7 @@ function savePlan(req, id) {
       if (!db.prepare('SELECT 1 FROM drills WHERE id = ?').get(drillId)) throw new HttpError(400, 'One of the drills no longer exists');
       ins.run(id, drillId, i, intOrNull(d.minutes, 600), intOrNull(d.sets, 100), str(d.reps, 60), str(d.notes, 1000));
     });
-    return readPlan(id);
+    return { ...readPlan(id), warning };
   });
 }
 

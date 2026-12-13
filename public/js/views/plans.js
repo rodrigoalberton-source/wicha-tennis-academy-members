@@ -115,7 +115,7 @@ export async function viewPlanForm(id, q) {
     <form id="f" class="stack">
       <div class="seg type-seg" id="tseg">${Object.entries(TYPES).map(([k, t]) => `<button type="button" data-type="${k}" class="${type === k ? 'on' : ''}">${t.icon} ${t.label}<small>${t.hint}</small></button>`).join('')}</div>
       <fieldset class="card fields"><legend>When & where</legend>
-        <div class="full"><label>Date</label><input type="date" name="date" value="${esc(plan.date)}" required></div>
+        <div class="full"><label>Date</label><input type="date" name="date" value="${esc(plan.date)}"></div>
         <div><label>From</label><input type="time" name="start_time" value="${esc(plan.start_time || '')}" step="300"></div>
         <div><label>To</label><input type="time" name="end_time" value="${esc(plan.end_time === '24:00' ? '23:59' : plan.end_time || '')}" step="300"></div>
         <div><label>Court</label><select name="court_id">${options(courts, plan.court_id, 'No court')}</select></div>
@@ -247,7 +247,8 @@ export async function viewPlanForm(id, q) {
     };
     try {
       const r = await api(id ? 'PUT' : 'POST', id ? `/api/plans/${id}` : '/api/plans', body);
-      toast('Class saved'); go(`#/plan/${r.id}`);
+      if (r.warning) alert(`Class saved.\n\nHeads-up: ${r.warning}`); else toast('Class saved');
+      go(`#/plan/${r.id}`);
     } catch (err) { $('#err').textContent = err.message; $('#err').scrollIntoView({ block: 'center' }); }
   });
 }

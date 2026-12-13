@@ -158,15 +158,28 @@ test('classes: courts, times and overlaps', async () => {
   const a = await coach.post('/api/plans', { ...base, start_time: '17:00', end_time: '18:00', court_id: ids.court1, coach_id: ids.sub });
   assert.equal(a.status, 200);
   ids.planA = a.body.id;
-  // same court, overlapping time → conflict
+  // same court, overlapping time → saved, with a heads-up
   const c1 = await coach.post('/api/plans', { ...base, start_time: '17:30', end_time: '18:30', court_id: ids.court1, coach_id: ids.sub2 });
-  assert.equal(c1.status, 409);
-  assert.match(c1.body.error, /already booked/);
-  // same coach on another court at the same time → conflict
-  assert.equal((await coach.post('/api/plans', { ...base, start_time: '17:00', end_time: '18:00', court_id: ids.court2, coach_id: ids.sub })).status, 409);
-  // back-to-back (18:00) → OK
-  assert.equal((await coach.post('/api/plans', { ...base, start_time: '18:00', end_time: '19:00', court_id: ids.court1, coach_id: ids.sub2 })).status, 200);
-  assert.equal((await coach.post('/api/plans', { ...base, start_time: '19:00', end_time: '18:00' })).status, 400);
+  assert.equal(c1.status, 200);
+  assert.match(c1.body.warning, /already booked/);
+  await coach.del(`/api/plans/${c1.body.id}`);
+  // same coach on another court at the same time → saved, with a heads-up
+  const c2 = await coach.post('/api/plans', { ...base, start_time: '17:00', end_time: '18:00', court_id: ids.court2, coach_id: ids.sub });
+  assert.match(c2.body.warning, /already has a class/);
+  await coach.del(`/api/plans/${c2.body.id}`);
+  // back-to-back (18:00) → no warning
+  const bb = await coach.post('/api/plans', { ...base, start_time: '18:00', end_time: '19:00', court_id: ids.court1, coach_id: ids.sub2 });
+  assert.equal(bb.body.warning, null);
+  // a wrong or missing end time becomes one slot long
+  const wrong = await coach.post('/api/plans', { ...base, start_time: '20:00', end_time: '19:00' });
+  assert.equal(wrong.body.end_time, '21:00');
+  await coach.del(`/api/plans/${wrong.body.id}`);
+  // saving with almost nothing filled in works (the head coach completes it later)
+  const bare = await coach.post('/api/plans', { coach_id: ids.sub2, drills: [{ drill_id: ids.drillJuv }] });
+  assert.equal(bare.status, 200);
+  assert.equal(bare.body.category_id, null);
+  assert.ok(bare.body.date);
+  await coach.del(`/api/plans/${bare.body.id}`);
 });
 
 test('classes: who can see and who can edit', async () => {
@@ -198,10 +211,12 @@ test('classes: who can see and who can edit', async () => {
 });
 
 test('training types: academy, private lessons, fitness', async () => {
-  // academy needs a group; private needs players; fitness needs a group or players
-  assert.equal((await coach.post('/api/plans', { type: 'academy', date: '2030-02-01' })).status, 400);
-  assert.equal((await coach.post('/api/plans', { type: 'private', date: '2030-02-01' })).status, 400);
-  assert.equal((await coach.post('/api/plans', { type: 'fitness', date: '2030-02-01' })).status, 400);
+  // nothing is required besides the date: group/players can be added later
+  for (const type of ['academy', 'private', 'fitness']) {
+    const r = await coach.post('/api/plans', { type, date: '2030-02-01' });
+    assert.equal(r.status, 200);
+    await coach.del(`/api/plans/${r.body.id}`);
+  }
   assert.equal((await coach.post('/api/plans', { type: 'private', date: '2030-02-01', players: [ids.sub] })).status, 400); // a coach isn't a player
   // a second player, in no group
   const p2 = (await coach.post('/api/users', { username: 'solo', name: 'Solo Player', role: 'student', password: 'secreta1', mustChange: false })).body.id;
@@ -220,8 +235,9 @@ test('training types: academy, private lessons, fitness', async () => {
   assert.equal((await student.get(`/api/drills/${drill}`)).status, 200); // tagged fitness: in every member's fitness library
   // conflicts name the players when there's no group
   const clash = await coach.post('/api/plans', { type: 'academy', date: '2030-02-02', start_time: '07:30', end_time: '08:30', court_id: ids.court2, category_id: ids.juv });
-  assert.equal(clash.status, 409);
-  assert.match(clash.body.error, /Solo Player/);
+  assert.equal(clash.status, 200);
+  assert.match(clash.body.warning, /Solo Player/);
+  await coach.del(`/api/plans/${clash.body.id}`);
   // fitness session without a court, for a group
   const fit = await coach.post('/api/plans', { type: 'fitness', date: '2030-02-02', start_time: '07:00', end_time: '08:00', location: 'Gym', category_id: ids.juv });
   assert.equal(fit.status, 200);

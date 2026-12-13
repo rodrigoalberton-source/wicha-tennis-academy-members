@@ -37,7 +37,7 @@ src/auth.js            login/logout, session, requireAuth/requireRole/requireSta
 src/util.js            HttpError, wrap(), validators, roles and levels
 src/routes/admin.js    club settings, courts, groups (categories), users, /coaches
 src/routes/drills.js   drills, photo upload (/uploads), bulk import
-src/routes/plans.js    classes: CRUD, court/coach overlap checks, duplicate
+src/routes/plans.js    classes: CRUD (only a date is required; court/coach overlaps are warnings, never blocking), duplicate
 public/index.html      SPA shell
 public/styles.css      styles (mobile-first, bottom tab bar on phones)
 public/js/main.js      router + menu
@@ -108,7 +108,7 @@ focus (speed, agility, power…) and where (court, gym, outdoor, home). Members 
 - `categories` (= groups) · `courts` (name, position, active) · `settings` (app_name, club_name, day_start, day_end, slot_minutes)
 - `drills` (title, objective, level [all|beginner|intermediate|advanced|competition], duration_min, sets, reps, rest_sec, players, materials, setup, steps, keys, errors, variations, videos — long text fields are "one line = one item"; types, focus, places — comma lists, values in TYPES/FOCUS/PLACES of src/util.js and public/js/core.js) · `drill_categories` · `drill_images`
 - `plan_comments` (plan_id, drill_id, user_id, kind [note|skipped], body, seen, created_at)
-- `plans` = class (type [academy|private|fitness], date, start_time, end_time, court_id, coach_id, category_id [required for academy, empty for private], location, title, notes, created_by) · `plan_players` (players named in private/fitness classes) · `plan_drills` (order, plus minutes/sets/reps/notes that override the drill's)
+- `plans` = class (type [academy|private|fitness], date, start_time, end_time, court_id, coach_id, category_id [optional], location, title, notes, created_by) · `plan_players` (players named in private/fitness classes) · `plan_drills` (order, plus minutes/sets/reps/notes that override the drill's)
 
 ## Branding
 Matches wichatennisacademy.com: CSS variables in `public/styles.css` (`--ink #0a1433`, `--navy #111f4d`, `--royal #2e469e`, `--sky #02befe`, `--bg #f7f4ee` ivory, `--stone #ece6db`),
