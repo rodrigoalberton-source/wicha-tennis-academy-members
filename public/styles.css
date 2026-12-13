@@ -342,3 +342,136 @@ body.loading #loadbar { opacity: 1; background: linear-gradient(90deg, transpare
 @keyframes loadbar { from { background-position: -40% 0; } to { background-position: 140% 0; } }
 body.loading #app { opacity: .55; transition: opacity .2s .1s; }
 @media (prefers-reduced-motion: reduce) { body.loading #loadbar { animation: none; background: var(--sky); } }
+
+/* =====================================================================
+   Website theme: same look as wichatennisacademy.com
+   (Cormorant Garamond headings with italic accents, uppercase letter-spaced
+   Montserrat labels and buttons, square corners, ink / royal / sky palette)
+   ===================================================================== */
+:root { --radius: 0px; --line: #0a143324; }
+body { font-size: 15.5px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+
+/* Headings */
+h1, h2, h3 { font-family: var(--serif); font-weight: 500; letter-spacing: -.01em; line-height: 1.05; color: var(--ink); }
+h1 { font-size: 2.6rem; margin: .4rem 0 1rem; }
+h2 { font-size: 1.75rem; margin: 1.6rem 0 .7rem; }
+h3 { font-size: 1.35rem; margin: 1.2rem 0 .5rem; }
+h1 em, h2 em, h3 em { font-style: italic; color: var(--royal); }
+legend { font-family: var(--serif); font-weight: 500; font-size: 1.45rem; letter-spacing: -.01em; }
+.eyebrow { display: flex; align-items: center; gap: 14px; font-family: var(--sans); font-size: 11px; font-weight: 600;
+  letter-spacing: .28em; text-transform: uppercase; color: var(--royal); margin: .25rem 0 .5rem; }
+.eyebrow::before { content: ""; width: 34px; height: 1px; background: currentColor; flex: none; }
+.back { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.back:hover { color: var(--ink); }
+
+/* Top bar & menu */
+.topbar { border-bottom: 1px solid #ffffff14; }
+@media (min-width: 761px) {
+  #nav a { font-size: 11.5px; font-weight: 500; letter-spacing: .2em; text-transform: uppercase; color: #ffffffcc; border-radius: 0; padding: .55rem .9rem; }
+  #nav a .ni { display: none; }
+  #nav a.active, #nav a:hover { background: none; color: #fff; box-shadow: inset 0 -1px 0 var(--sky); }
+}
+@media (max-width: 760px) {
+  #nav a { font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; }
+  #nav a.active { color: var(--ink); box-shadow: inset 0 2px 0 var(--sky); }
+}
+
+/* Buttons: square, uppercase, letter-spaced */
+button, .btn { font-family: var(--sans); font-size: 11.5px; font-weight: 600; letter-spacing: .2em; text-transform: uppercase; border-radius: 0;
+  border: 1px solid transparent; padding: 15px 22px; background: var(--ink); color: #fff; transition: background .3s, color .3s, border-color .3s; }
+button:hover, .btn:hover { background: var(--royal); }
+.btn.secondary, button.secondary { background: transparent; color: var(--ink); border-color: var(--ink); }
+.btn.secondary:hover, button.secondary:hover { background: var(--ink); color: #fff; }
+button.danger { background: transparent; color: var(--danger); border-color: #b4231866; }
+button.danger:hover { background: var(--danger); color: #fff; }
+button.icon { background: transparent; border-color: var(--line); color: var(--ink); letter-spacing: 0; }
+button.big, .btn.big { padding: 18px 24px; font-size: 12px; background: var(--sky); color: var(--ink); }
+button.big:hover, .btn.big:hover { background: var(--ink); color: #fff; }
+.btn.secondary.big, button.secondary.big { background: transparent; color: var(--ink); border-color: var(--ink); }
+.btn.secondary.big:hover, button.secondary.big:hover { background: var(--ink); color: #fff; }
+.btn.big.start { font-size: 12.5px; padding: 20px; }
+button.link { letter-spacing: .12em; font-size: 10.5px; text-transform: uppercase; }
+.day-nav .btn { font-size: 1.2rem; letter-spacing: 0; padding: .5rem .9rem; }
+.fab { border-radius: 0; background: var(--ink); color: var(--sky); font-family: var(--serif); font-size: 2.3rem; box-shadow: 0 14px 30px #0a143340; }
+.fab:hover { background: var(--royal); }
+.picker button, .user-row, .set, .chips .x, .pr-close, .seg button { letter-spacing: normal; text-transform: none; font-size: inherit; }
+.picker button { font-size: .95rem; padding: .8rem; border: 0; border-bottom: 1px solid var(--line); }
+.set { border-radius: 50%; font-size: 1.05rem; padding: 0; }
+
+/* Cards: white paper, square */
+.card { border-radius: 0; border: 1px solid #0a14331a; box-shadow: 0 1px 0 #0a14330a; }
+a.card-link:hover, a.card:hover { border-color: var(--ink); }
+.menu-grid .card strong { font-family: var(--serif); font-weight: 500; font-size: 1.35rem; letter-spacing: -.01em; color: var(--ink); }
+.plan-head { border-top: 3px solid var(--ink); }
+.note { border-radius: 0; background: #fff; border-left: 2px solid var(--sky); }
+.dose { border-radius: 0; letter-spacing: .08em; }
+.banner { border-radius: 0; }
+
+/* Labels and form fields (underlined, like the website's enquiry form) */
+label { font-size: 10.5px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin-bottom: .2rem; }
+label .muted, label .small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+label.inline, .checks label { font-size: .9rem; letter-spacing: normal; text-transform: none; color: var(--text); }
+input, select { border: 0; border-bottom: 1px solid #0a143340; border-radius: 0; background: transparent; padding: .6rem .1rem; }
+.card input, .card select, fieldset input, fieldset select { background: transparent; }
+textarea { border: 1px solid #0a143333; border-radius: 0; background: #fff; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--royal); box-shadow: 0 1px 0 var(--royal); }
+textarea:focus { box-shadow: none; }
+input[type=checkbox] { border: 0; }
+.filters input, .filters select, #q { background: #fff; border: 1px solid #0a143326; padding: .6rem .75rem; }
+
+/* Chips, segmented controls, tags: square, ink when selected */
+.checks label { border-radius: 0; border-color: #0a143333; padding: 9px 14px; font-size: 12.5px; font-weight: 500; }
+.checks label:has(input:checked) { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip { border-radius: 0; border-color: #0a143333; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; padding: .45rem .8rem; }
+.chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.seg { border-radius: 0; padding: 0; background: transparent; border: 1px solid var(--ink); }
+.seg a, .seg button { border-radius: 0; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink); }
+.seg a.on, .seg button.on { background: var(--ink); color: #fff; box-shadow: none; }
+.seg a.on .n, .seg button.on small { color: #ffffffb3; }
+.type-seg button { background: transparent; color: var(--ink); border: 0; border-right: 1px solid #0a143326; }
+.type-seg button:last-child { border-right: 0; }
+.type-seg button small { letter-spacing: .02em; text-transform: none; }
+.tag { border-radius: 2px; font-size: 10.5px; letter-spacing: .08em; font-weight: 600; text-transform: uppercase; padding: .15rem .5rem; }
+.cbadge { border-radius: 2px; }
+.toast { border-radius: 0; letter-spacing: .02em; }
+
+/* Schedule */
+.day-head { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: .24em; text-transform: uppercase; color: var(--muted);
+  border-bottom: 1px solid var(--line); }
+.day.today .day-head { color: var(--royal); border-color: var(--royal); }
+.day-title { font-family: var(--serif); font-weight: 500; font-size: 1.4rem; }
+.plan-item .time { font-family: var(--serif); font-weight: 600; font-size: 1.35rem; }
+.plan-item .time small { font-family: var(--sans); }
+.court-grid { border-radius: 0; }
+.court-grid .gh { font-size: 10.5px; letter-spacing: .18em; text-transform: uppercase; font-weight: 600; }
+.court-grid .gp { border-radius: 0; }
+.steps li::before { background: none; color: var(--royal); font-family: var(--serif); font-style: italic; font-weight: 500; font-size: 1.5rem; }
+.pr-progress { border-radius: 0; height: 4px; }
+.pr-title { font-size: 2.4rem; }
+.clock { font-family: var(--serif); font-weight: 500; font-size: 5rem; }
+.rest, .picker, .img-item, .img-item img, .carousel img, .video, .drill-card .thumb { border-radius: 0; }
+.avatar { border-radius: 0; font-family: var(--serif); font-weight: 500; }
+
+/* Sign-in screen: dark, like the website's hero */
+body.login-page { background: var(--ink) radial-gradient(120% 70% at 85% 10%, #1a2b6b 0%, transparent 60%); color: #fff; }
+body.login-page main { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; }
+.login { background: transparent; border: 0; box-shadow: none; color: #fff; width: 100%; max-width: 420px; margin: 0 auto; padding: 1.5rem .5rem; }
+.login .logo { width: min(240px, 70%); margin: 0 0 2.2rem; }
+.login .eyebrow { color: var(--sky); }
+.login h1 { color: #fff; font-size: 3.4rem; text-align: left; margin: .6rem 0 .6rem; }
+.login h1 em { color: var(--sky); }
+.login .lede { color: #ffffffb8; margin: 0 0 1.8rem; }
+.login label { color: #ffffff99; }
+.login input { color: #fff; border-bottom-color: #ffffff4d; }
+.login input:focus { border-color: var(--sky); box-shadow: 0 1px 0 var(--sky); }
+.login button.big { background: var(--sky); color: var(--ink); margin-top: .6rem; }
+.login button.big:hover { background: #fff; color: var(--ink); }
+.login .error { color: #ff9b8f; }
+.login .foot { color: #ffffff80; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; margin-top: 1.6rem; }
+.seg.seg-4 a { font-size: 9.5px; letter-spacing: .1em; padding: .65rem .15rem; }
+.type-seg { gap: 0; }
+.type-seg button { padding: .7rem .3rem; font-size: 10.5px; letter-spacing: .14em; }
+.type-seg button.on small { color: #ffffffb3; }
+/* theme fixes: date title is a <label> but must read as a heading; class titles in serif like the site */
+label.day-title { font-family: var(--serif); font-weight: 500; font-size: 1.45rem; letter-spacing: -.01em; text-transform: none; color: var(--ink); line-height: 1.15; margin: 0; }
+.plan-item .grow > strong { font-family: var(--serif); font-weight: 600; font-size: 1.3rem; letter-spacing: -.005em; line-height: 1.15; color: var(--ink); }

@@ -144,7 +144,7 @@ export async function viewWeek(q) {
   const t = today();
 
   app.innerHTML = `
-    <h1>${isStaff() ? 'Week' : 'My sessions'}</h1>
+    <h1>${isStaff() ? 'This <em>week</em>' : 'My <em>sessions</em>'}</h1>
     <div class="day-nav">
       <a class="btn secondary" href="${link(addDays(start, -7))}" aria-label="Previous week">‹</a>
       <div class="day-title"><span>${fmtShort(start)} – ${fmtShort(end)}</span></div>
@@ -174,7 +174,7 @@ export async function viewUpcoming() {
   const byDay = {};
   for (const p of plans) (byDay[p.date] ||= []).push(p);
   app.innerHTML = `
-    <h1>My sessions</h1>
+    <h1>My <em>sessions</em></h1>
     <p class="muted small">Your private lessons and fitness sessions</p>
     ${Object.keys(byDay).length ? Object.entries(byDay).map(([d, list]) => `
       <section class="day ${d === from ? 'today' : ''}">

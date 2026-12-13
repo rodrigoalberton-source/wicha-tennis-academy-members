@@ -116,7 +116,8 @@ focus (speed, agility, power…) and where (court, gym, outdoor, home). Members 
 
 ## Branding
 Matches wichatennisacademy.com: CSS variables in `public/styles.css` (`--ink #0a1433`, `--navy #111f4d`, `--royal #2e469e`, `--sky #02befe`, `--bg #f7f4ee` ivory, `--stone #ece6db`),
-fonts Montserrat (body) + Cormorant Garamond (h1), self-hosted in `public/fonts/` (no third-party requests), logos in `public/brand/` copied from the website.
+fonts Montserrat (body, uppercase letter-spaced labels and buttons) + Cormorant Garamond (all headings, class titles; `<em>` = italic royal accent, sky on dark), self-hosted in `public/fonts/` (no third-party requests), logos in `public/brand/` copied from the website.
+Website look: square corners (`--radius: 0`), buttons uppercase .2em tracking (ink default, `.big` sky/ink like the site's `.btn-solid`), underline-only inputs, `.eyebrow` with a line before, dark sign-in screen (`body.login-page`). Theme block is at the end of styles.css.
 Planned URL: `members.wichatennisacademy.com` (Render), linked from the website's header/footer.
 
 ## Open questions for the owner

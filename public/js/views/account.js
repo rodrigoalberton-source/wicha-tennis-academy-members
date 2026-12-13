@@ -1,22 +1,25 @@
 // Sign-in and profile.
-import { $, app, esc, api, go, toast, state, ROLES, catTags, isMember, memberTag, typeTags, parseISO, fmtShort } from '../core.js';
+import { $, app, esc, api, go, toast, state, onLeave, ROLES, catTags, isMember, memberTag, typeTags, parseISO, fmtShort } from '../core.js';
 
 export async function viewLogin() {
   if (state.me) return go('#/');
   const s = await api('GET', '/api/public-settings').catch(() => ({ app_name: 'Tennis', club_name: '' }));
   document.title = s.app_name;
+  document.body.classList.add('login-page');
+  onLeave(() => document.body.classList.remove('login-page'));
   app.innerHTML = `
-    <div class="login card">
-      <img class="logo" src="/brand/double-logo-color.png" alt="Wicha Tennis · Coral Oaks">
-      <h1 class="center">Members</h1>
-      <p class="center muted">${esc(s.app_name)}${s.club_name ? ` · ${esc(s.club_name)}` : ''}</p>
+    <div class="login">
+      <img class="logo" src="/brand/double-logo-white.png" alt="Wicha Tennis · Coral Oaks">
+      <p class="eyebrow">High-performance tennis · Miami</p>
+      <h1>Members <em>area.</em></h1>
+      <p class="lede">${esc(s.app_name)}${s.club_name ? ` · ${esc(s.club_name)}` : ''}</p>
       <form id="f" class="stack">
         <div><label for="u">Username</label><input id="u" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" required></div>
         <div><label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required></div>
         <p class="error" id="err"></p>
         <button type="submit" class="big">Sign in</button>
       </form>
-      <p class="muted small center">Don’t have an account? Ask your coach.</p>
+      <p class="foot">Don’t have an account? Ask your coach.</p>
     </div>`;
   $('#f').addEventListener('submit', async (e) => {
     e.preventDefault();
